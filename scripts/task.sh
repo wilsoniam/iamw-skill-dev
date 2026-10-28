@@ -1,0 +1,269 @@
+#!/usr/bin/env bash
+# 任务清单与台账管理。在项目根目录执行。
+set -euo pipefail
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TPL="$SELF_DIR/../assets/任务清单-骨架.md"
+
+TYPES="需求 任务 改动 迁移 整改 修复"
+
+tasks="$PWD/tasks"
+index="$tasks/INDEX.md"
+stamp="$(date +%Y%m%d)"
+today="$(date +%F)"
+
+usage() {
+  cat <<'EOF'
+用法（在项目根执行）：
+  task.sh init
+  task.sh new   <类型> <主题> [--flow "04 性能治理 / 阶段 3"] [--ref "docs/诊断-x.md"]
+  task.sh stage <类型> <主题> <N> [一句话待确认]
+  task.sh drop  <类型> <主题> <作废原因>
+  task.sh done  <类型> <主题>
+  task.sh check
+  task.sh list
+类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
+示例：
+  task.sh init
+  task.sh new 任务 首屏 --flow "04 性能治理 / 阶段 3" --ref docs/诊断-首屏.md
+  task.sh stage 任务 首屏 4 "等你确认基线"
+  task.sh drop 任务 首屏 "尖峰验证无收益，结论进 ADR"
+  task.sh done 任务 首屏
+EOF
+}
+
+die() { echo "$*" >&2; exit 1; }
+
+need_type() {
+  case " $TYPES " in
+    *" $1 "*) ;;
+    *) die "类型必须是：${TYPES}。流程→类型映射见 SKILL.md" ;;
+  esac
+}
+
+ensure_index() {
+  mkdir -p "$tasks/done"
+  if [ ! -f "$index" ]; then
+    {
+      echo "# 任务台账"
+      echo
+      echo "> 唯一入口：开工加一行，收尾改状态。查不到的任务视为不存在。"
+      echo
+      echo "| ID | 流程/阶段 | 主题 | 状态 | 起 | 止 | 产出文件 | 依据 |"
+      echo "|---|---|---|---|---|---|---|---|"
+    } >"$index"
+  fi
+}
+
+# 用前缀匹配整行替换，避免中文正则问题
+replace_line() {
+  local f="$1" prefix="$2" repl="$3"
+  awk -v p="$prefix" -v r="$repl" 'index($0, p) == 1 { print r; next } { print }' "$f" >"$f.tmp"
+  mv "$f.tmp" "$f"
+}
+
+task_id_of() { sed -n 's/^任务 ID：//p' "$1" | head -1; }
+
+# 归档（完成/作废共用）：$1 file $2 type $3 theme $4 状态字面 $5 索引状态
+archive() {
+  local file="$1" type="$2" theme="$3" stline="$4" idxst="$5"
+  local id target start
+  id="$(task_id_of "$file")"
+  [ -n "$id" ] || die "拒绝：$file 缺「任务 ID」文件头，先补齐"
+  target="$tasks/done/$stamp-$type-$theme.md"
+  mkdir -p "$tasks/done"
+  [ -e "$target" ] && die "拒绝：$target 已存在（同一天同主题已归档过）。换主题或手工改名归档。"
+  start="$(sed -n 's/^起：\([^ ]*\) *止：.*/\1/p' "$file" | head -1)"
+  replace_line "$file" "起：" "起：${start:-$today}   止：$today"
+  replace_line "$file" "状态：" "状态：$stline"
+  mv "$file" "$target"
+  if grep -q "| $id |" "$index"; then
+    awk -F'|' -v OFS='|' -v id="$id" -v st=" $idxst " -v end=" $today " \
+      -v out=" tasks/done/$stamp-$type-$theme.md " '
+      {
+        t = $2
+        gsub(/^ +| +$/, "", t)
+        if (t == id) { $5 = st; $7 = end; $8 = out }
+        print
+      }
+    ' "$index" >"$index.tmp"
+    mv "$index.tmp" "$index"
+  fi
+  echo "已归档 $target"
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  init)
+    ensure_index
+    mkdir -p "$PWD/docs" "$PWD/scripts"
+    echo "已就绪：tasks/INDEX.md、tasks/done/、docs/、scripts/"
+    echo "下一步：task.sh new <类型> <主题> --flow \"<编号 流程名> / 阶段 <N>\" --ref <依据>"
+    ;;
+
+  new)
+    type="${1:-}"; theme="${2:-}"
+    [ -n "$type" ] && [ -n "$theme" ] || { usage; exit 1; }
+    need_type "$type"
+    shift 2 || true
+    flow="待填"; ref="无"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --flow) flow="${2:-待填}"; shift 2 ;;
+        --ref)  ref="${2:-无}"; shift 2 ;;
+        *) die "未知参数：$1" ;;
+      esac
+    done
+    ensure_index
+    file="$tasks/$type-$theme.md"
+    [ -e "$file" ] && die "拒绝：$file 已存在。同主题同类型只允许一份进行中，先执行 task.sh done $type $theme"
+    id="T-$stamp-$theme"
+    if [ -f "$TPL" ]; then
+      tpl="$(cat "$TPL")"
+    else
+      tpl='# {{TYPE}}：{{THEME}}
+
+任务 ID：{{ID}}
+流程：{{FLOW}}
+状态：进行中
+当前阶段：{{STAGE}}
+上次停在：{{LAST}}
+依据：{{REF}}
+起：{{START}}   止：'
+    fi
+    tpl="${tpl//\{\{ID\}\}/$id}"
+    tpl="${tpl//\{\{TYPE\}\}/$type}"
+    tpl="${tpl//\{\{THEME\}\}/$theme}"
+    tpl="${tpl//\{\{FLOW\}\}/$flow}"
+    tpl="${tpl//\{\{REF\}\}/$ref}"
+    tpl="${tpl//\{\{START\}\}/$today}"
+    tpl="${tpl//\{\{STAGE\}\}/待填}"
+    tpl="${tpl//\{\{LAST\}\}/（未开始）}"
+    printf '%s\n' "$tpl" >"$file"
+    echo "| $id | $flow | $theme | 进行中 | $today |  | tasks/$type-$theme.md | $ref |" >>"$index"
+    echo "已建 $file"
+    echo "已登记 $id"
+    ;;
+
+  stage)
+    type="${1:-}"; theme="${2:-}"; n="${3:-}"; note="${4:-}"
+    [ -n "$type" ] && [ -n "$theme" ] && [ -n "$n" ] || { usage; exit 1; }
+    file="$tasks/$type-$theme.md"
+    [ -f "$file" ] || die "没有进行中的 $file"
+    id="$(task_id_of "$file")"
+    [ -n "$id" ] || die "拒绝：$file 缺「任务 ID」文件头，先补齐"
+    base="$(sed -n 's/^流程：//p' "$file" | head -1 | sed 's| / 阶段 [0-9][0-9]*$||')"
+    [ -n "$base" ] || base="待填"
+    replace_line "$file" "流程：" "流程：$base / 阶段 $n"
+    replace_line "$file" "当前阶段：" "当前阶段：$n${note:+（${note}）}"
+    replace_line "$file" "上次停在：" "上次停在：$today 阶段 $n${note:+ → $note}"
+    if grep -q "| $id |" "$index"; then
+      awk -F'|' -v OFS='|' -v id="$id" -v n="$n" '
+        {
+          t = $2
+          gsub(/^ +| +$/, "", t)
+          if (t == id) {
+            f = $3
+            gsub(/^ +| +$/, "", f)
+            sub(/ \/ 阶段 [0-9]+$/, "", f)
+            $3 = " " f " / 阶段 " n " "
+          }
+          print
+        }
+      ' "$index" >"$index.tmp"
+      mv "$index.tmp" "$index"
+    fi
+    echo "已更新：$file → 阶段 $n${note:+（${note}）}"
+    ;;
+
+  done)
+    type="${1:-}"; theme="${2:-}"
+    [ -n "$type" ] && [ -n "$theme" ] || { usage; exit 1; }
+    file="$tasks/$type-$theme.md"
+    [ -f "$file" ] || die "没有进行中的 $file"
+    archive "$file" "$type" "$theme" "已完成" "已完成"
+    ;;
+
+  drop)
+    type="${1:-}"; theme="${2:-}"; reason="${3:-}"
+    [ -n "$type" ] && [ -n "$theme" ] && [ -n "$reason" ] || { usage; exit 1; }
+    file="$tasks/$type-$theme.md"
+    [ -f "$file" ] || die "没有进行中的 $file"
+    archive "$file" "$type" "$theme" "作废（${reason}）" "作废"
+    ;;
+
+  check)
+    [ -d "$tasks" ] || die "没有 tasks/ 目录。先执行 task.sh init"
+    problems=0; active=0; archived=0
+    keys=("任务 ID：" "流程：" "状态：" "当前阶段：" "依据：" "起：")
+
+    for f in "$tasks"/*.md; do
+      [ -e "$f" ] || continue
+      base_name="$(basename "$f")"
+      [ "$base_name" = "INDEX.md" ] && continue
+      active=$((active + 1))
+      for k in "${keys[@]}"; do
+        grep -q "^$k" "$f" || { echo "缺字段 [$k] → $f"; problems=$((problems + 1)); }
+      done
+      id="$(task_id_of "$f")"
+      case "$id" in
+        T-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*) ;;
+        *) echo "任务 ID 格式不对（应为 T-YYYYMMDD-主题）→ $f"; problems=$((problems + 1)) ;;
+      esac
+      ftype="${base_name%%-*}"
+      need_type "$ftype" 2>/dev/null || { echo "文件名类型非法 [$ftype] → ${f}（合法：${TYPES}）"; problems=$((problems + 1)); }
+      st="$(sed -n 's/^状态：//p' "$f" | head -1)"
+      case "$st" in
+        进行中*) ;;
+        *) echo "进行中文件的「状态」应为「进行中…」→ ${f}（当前：${st:-空}）"; problems=$((problems + 1)) ;;
+      esac
+      ref_path="$(sed -n 's/^依据：//p' "$f" | head -1 | cut -d'#' -f1 | tr -d ' ')"
+      case "$ref_path" in
+        ""|无|http*) ;;
+        *) [ -e "$PWD/$ref_path" ] || { echo "依据文件不存在 → ${ref_path}（${f}）"; problems=$((problems + 1)); } ;;
+      esac
+      grep -q "| $id |" "$index" 2>/dev/null || { echo "台账里没有这一行 → ${id}（${f}）"; problems=$((problems + 1)); }
+    done
+
+    for f in "$tasks"/done/*.md; do
+      [ -e "$f" ] || continue
+      archived=$((archived + 1))
+      id="$(task_id_of "$f")"
+      [ -n "$id" ] || { echo "缺任务 ID → $f"; problems=$((problems + 1)); }
+      st="$(sed -n 's/^状态：//p' "$f" | head -1)"
+      case "$st" in
+        已完成*|作废*) ;;
+        *) echo "归档文件状态应为「已完成…」或「作废…」→ ${f}（当前：${st:-空}）"; problems=$((problems + 1)) ;;
+      esac
+    done
+
+    if [ -f "$index" ]; then
+      while IFS='|' read -r _ id f3 theme st start end out ref _rest; do
+        [ -z "${f3// }" ] && continue
+        case "${id// }" in T-*) ;; *) continue ;; esac
+        id="${id# }"; id="${id% }"
+        p="${out}"
+        p="${p# }"; p="${p% }"
+        [ -z "$p" ] && continue
+        [ -e "$PWD/$p" ] || { echo "台账指向的文件不存在 → ${p}（${id}）"; problems=$((problems + 1)); }
+      done <"$index"
+    else
+      echo "没有 tasks/INDEX.md"; problems=$((problems + 1))
+    fi
+
+    echo "检查完成：进行中 $active 个，已归档 $archived 个，问题 $problems 个"
+    [ "$problems" -eq 0 ] || exit 1
+    ;;
+
+  list)
+    [ -f "$index" ] || die "还没有台账（tasks/INDEX.md）"
+    cat "$index"
+    ;;
+
+  *)
+    usage
+    exit 1
+    ;;
+esac

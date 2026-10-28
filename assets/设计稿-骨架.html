@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设计稿：{{主题}} · {{状态}}</title>
+<!--
+  结构参照：mapit/mapit.media/docs/ui-channel-rust.html（v6.1，已定稿，9 节完整稿）
+  规则：单文件、零构建、无外链（字体/图标/CDN 一律不许）；不依赖 JS 也能看内容。
+  用法：照 9 节的顺序填，占位符 {{}} 全部替换成真实内容，禁止留 Lorem /「示例文本」。
+-->
+<style>
+:root{
+  /* ── token：与 02 节表格逐字一致，名字不许临时改 ── */
+  /* 表面 5 级：靠明度分层，不用描边（缩到 25% 要能数出 3 层） */
+  --surface-sunken:#070a0f;
+  --surface-canvas:#0e1218;
+  --surface-panel:#171d27;
+  --surface-raised:#212935;
+  --surface-hover:#2b3543;
+  /* 文字 4 级 */
+  --text-primary:#e6ebf2;
+  --text-secondary:#9aa6b8;
+  --text-muted:#7d8a9d;
+  --text-disabled:#5b6678;   /* 只做装饰，不承载信息 */
+  /* 分隔：只用于压图与输入框，不用于卡片分层 */
+  --border-subtle:rgba(230,235,242,.07);
+  --border-strong:#3a4657;
+  /* 主色：写死 1 个 hex */
+  --accent:#6ea8fe;
+  --accent-soft:rgba(110,168,254,.14);
+  /* 语义色：14% 淡底 + 同色文字 */
+  --ok:#4ade80;    --ok-soft:rgba(74,222,128,.14);
+  --warn:#fbbf24;  --warn-soft:rgba(251,191,36,.14);
+  --danger:#ff6b6b;--danger-soft:rgba(255,107,107,.14);
+  /* 字号 6 级 */
+  --fs-caption:11px; --lh-caption:16px;
+  --fs-meta:13px;    --lh-meta:20px;
+  --fs-body:15px;    --lh-body:24px;
+  --fs-title:17px;   --lh-title:26px;
+  --fs-headline:22px;--lh-headline:32px;
+  --fs-display:30px; --lh-display:40px;
+  /* 间距 6 的倍数 / 圆角 3 档 + 胶囊 / 动效 / 层级 */
+  --space-1:6px; --space-2:12px; --space-3:18px; --space-4:24px;
+  --space-5:30px; --space-6:36px; --space-7:48px; --space-8:72px;
+  --radius-sm:6px; --radius-md:12px; --radius-lg:18px; --radius-pill:999px;
+  --dur-fast:120ms; --dur-base:180ms; --ease:cubic-bezier(.2,.8,.3,1);
+  --z-sticky:10; --z-sheet:40; --z-modal:50; --focus-ring:2px;
+  /* 布局 */
+  --rail-w:228px; --bar-h:56px;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--surface-sunken);color:var(--text-primary);
+     font:var(--fs-body)/var(--lh-body) var(--sans)}
+.doc{max-width:1280px;margin:0 auto;padding:0 var(--space-5) var(--space-8)}
+
+/* 顶部锚点导航 + 抬头发言 */
+.topnav{position:sticky;top:0;z-index:var(--z-sticky);background:rgba(7,10,15,.92);
+        border-bottom:1px solid var(--border-subtle)}
+.topnav .in{max-width:1280px;margin:0 auto;height:var(--bar-h);display:flex;
+            align-items:center;gap:var(--space-3);padding:0 var(--space-5);
+            font-size:var(--fs-meta)}
+.topnav nav{display:flex;gap:var(--space-3);flex:1;overflow:hidden}
+.topnav a{color:var(--text-secondary);text-decoration:none}
+.topnav a:hover{color:var(--text-primary)}
+.topnav .st{color:var(--accent);font-size:var(--fs-caption)}
+.hero{padding:var(--space-7) 0 var(--space-5);border-bottom:1px solid var(--border-subtle)}
+.hero .eyebrow{font:var(--fs-caption)/var(--lh-caption) var(--mono);
+               color:var(--accent);letter-spacing:.12em;text-transform:uppercase}
+.hero h1{font-size:var(--fs-display);line-height:var(--lh-display);margin:var(--space-2) 0}
+.hero p{color:var(--text-secondary);max-width:900px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-3);
+            font-size:var(--fs-caption);color:var(--text-muted)}
+.hero .meta .a{color:var(--accent)}
+
+section{padding:var(--space-6) 0;border-bottom:1px solid var(--border-subtle)}
+.shead{display:flex;align-items:flex-end;gap:var(--space-2);
+       padding-bottom:var(--space-2);border-bottom:1px solid var(--border-subtle)}
+.shead .no{font:var(--fs-caption)/var(--lh-caption) var(--mono);
+           color:var(--accent);letter-spacing:.12em}
+.shead h2{margin:0;font-size:var(--fs-headline);line-height:var(--lh-headline);font-weight:600}
+.shead .sub{margin-left:auto;font-size:var(--fs-caption);color:var(--text-muted);
+            text-align:right;max-width:56%}
+.subhead{display:flex;align-items:baseline;gap:var(--space-2);
+         margin:var(--space-5) 0 var(--space-2);flex-wrap:wrap}
+.subhead h3{margin:0;font-size:var(--fs-title);line-height:var(--lh-title);font-weight:600}
+.subhead span{font-size:var(--fs-caption);color:var(--text-muted)}
+.note{font-size:var(--fs-meta);line-height:20px;color:var(--text-muted);max-width:1000px}
+
+/* 三栏定调 / 列表诊断 */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-3);margin-top:var(--space-3)}
+.item{background:var(--surface-panel);border-radius:var(--radius-md);padding:var(--space-3)}
+.item .no{font:var(--fs-caption) var(--mono);color:var(--accent)}
+.item h3{font-size:var(--fs-title);margin:var(--space-1) 0}
+.item p{margin:0;font-size:var(--fs-meta);line-height:20px;color:var(--text-secondary)}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;margin-top:var(--space-3);font-size:var(--fs-meta)}
+.tbl th,.tbl td{border:1px solid var(--border-subtle);padding:6px 10px;text-align:left;vertical-align:top}
+.tbl th{color:var(--text-secondary);font-weight:600;background:var(--surface-panel)}
+.tbl .hi td{background:rgba(110,168,254,.05)}
+code{font-family:var(--mono);font-size:var(--fs-caption);
+     background:var(--surface-raised);padding:1px 5px;border-radius:var(--radius-sm)}
+
+/* 画布：桌面 1180×730 / 手机 390×844，固定尺寸，不随窗口浮动 */
+.wrap{overflow-x:auto;padding-bottom:var(--space-2)}
+.canvas{position:relative;width:1180px;height:730px;border-radius:var(--radius-lg);
+        overflow:hidden;background:var(--surface-canvas)}
+.canvas.m{width:390px;height:844px}
+.badge{position:absolute;left:8px;top:8px;height:20px;padding:0 7px;border-radius:var(--radius-sm);
+       background:var(--accent-soft);color:var(--accent);font-size:var(--fs-caption)}
+.tabs{display:flex;align-items:center;gap:6px;margin-top:var(--space-3)}
+.tab{height:30px;display:inline-flex;align-items:center;padding:0 12px;
+     border-radius:var(--radius-sm);background:transparent;color:var(--text-secondary);
+     font-size:var(--fs-meta);cursor:pointer}
+.tab.on{background:var(--surface-raised);color:var(--text-primary);font-weight:600}
+
+/* 状态矩阵：空 / 错误 / 无权限 / 超长 */
+.states{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.statebox{background:var(--surface-panel);border-radius:var(--radius-md);overflow:hidden}
+.statebox .hd{padding:6px 10px;font-size:var(--fs-caption);color:var(--text-muted);
+              background:var(--surface-raised)}
+.statebox .bd{min-height:120px;padding:var(--space-3);display:flex;
+              align-items:center;justify-content:center;text-align:center}
+.ghost{height:26px;display:inline-flex;align-items:center;padding:0 10px;
+       border:1px solid var(--border-strong);border-radius:var(--radius-sm);
+       color:var(--text-secondary);font-size:var(--fs-caption)}
+</style>
+</head>
+<body>
+
+<div class="topnav"><div class="in">
+  <b>{{项目}} · {{主题}}</b>
+  <nav>
+    <a href="#basis">定调</a><a href="#diag">现状</a><a href="#tokens">token</a>
+    <a href="#dirs">三方向</a><a href="#map">页面地图</a><a href="#frames">高保真</a>
+    <a href="#spec">组件规格</a><a href="#states">状态</a><a href="#plan">落地</a>
+  </nav>
+  <span class="st">{{状态}}</span>
+</div></div>
+
+<div class="doc">
+
+<!-- 抬头：方案名 / 版本 / 日期 / 状态 / 适用范围 / 栈 / 画布 -->
+<header class="hero">
+  <div class="eyebrow">visual design spec · {{框架}} · {{版本}}</div>
+  <h1>{{一句话说清这次改什么}}：<em>{{最关键的取舍}}</em></h1>
+  <p>{{本次范围与不做的事，各一句}}。{{改动涉及几屏、是否统在一套 token 下}}。</p>
+  <div class="meta">
+    <span class="a">{{版本}}</span><span>{{日期}}</span>
+    <span>状态：{{草案 / 待确认 / 已定稿}}（后续改动先改 02 节 token 再回改稿）</span>
+    <span>适用：{{路由或页面清单}}</span>
+    <span>栈：{{技术栈}}</span>
+    <span>画布：1180×730 / 390×844</span>
+  </div>
+</header>
+
+<!-- ══════════ 00 定调与取舍 ══════════ -->
+<section id="basis">
+  <div class="shead"><span class="no">00</span><h2>定调与取舍</h2>
+    <span class="sub">先写放弃什么，后面才不在细节上扯皮</span></div>
+  <div class="grid3">
+    <div class="item"><span class="no">01</span><h3>用户与场景</h3>
+      <p>{{谁、在什么设备上、来干什么（用用户的话）}}</p></div>
+    <div class="item"><span class="no">02</span><h3>信息密度</h3>
+      <p>{{一屏放多少、主次怎么排、与现有密度差多少}}</p></div>
+    <div class="item"><span class="no">03</span><h3>参照 / 反面参照</h3>
+      <p>{{学谁哪一点；明确不学谁哪一点}}</p></div>
+  </div>
+  <div class="subhead"><h3>明确放弃的 {{3–5}} 件事</h3><span>写进范围声明，不写会变成持续扯皮</span></div>
+  <div class="grid3">
+    <div class="item"><p>1. {{放弃什么 + 一句为什么}}</p></div>
+    <div class="item"><p>2. </p></div>
+    <div class="item"><p>3. </p></div>
+  </div>
+</section>
+
+<!-- ══════════ 01 现状诊断 ══════════ -->
+<section id="diag">
+  <div class="shead"><span class="no">01</span><h2>现状诊断</h2>
+    <span class="sub">每条固定句式：现象 ← 是哪个视觉毛病造成的</span></div>
+  <div class="grid3">
+    <div class="item"><span class="no">A</span><h3>{{现象}}</h3><p>← {{病因}}</p></div>
+    <div class="item"><span class="no">B</span><h3>{{现象}}</h3><p>← {{病因}}</p></div>
+    <div class="item"><span class="no">C</span><h3>{{现象}}</h3><p>← {{病因}}</p></div>
+  </div>
+
+  <div class="subhead"><h3>改前 / 改后并排</h3>
+    <span>同一屏、同一份数据；差异点用编号标出</span></div>
+  <div class="wrap" style="display:flex;gap:18px">
+    <div class="canvas" style="width:560px;height:360px"><span class="badge">改前</span></div>
+    <div class="canvas" style="width:560px;height:360px"><span class="badge">改后</span></div>
+  </div>
+</section>
+
+<!-- ══════════ 02 token ══════════ -->
+<section id="tokens">
+  <div class="shead"><span class="no">02</span><h2>design token</h2>
+    <span class="sub">名字与 :root 逐字一致；能直接转成配置文件</span></div>
+
+  <div class="subhead"><h3>色彩 · 表面</h3><span>缩到 25% 要能数出 3 层</span></div>
+  <table class="tbl">
+    <tr><th>token</th><th>值</th><th>用途</th><th>何时不要用</th></tr>
+    <tr><td><code>--surface-sunken</code></td><td>#070a0f</td><td>遮罩 / 轨道</td><td>大面积页面底</td></tr>
+    <tr><td><code>--surface-canvas</code></td><td>#0e1218</td><td>画布</td><td>—</td></tr>
+    <tr><td><code>--surface-panel</code></td><td>#171d27</td><td>卡片 / 面板</td><td>压图</td></tr>
+  </table>
+
+  <div class="subhead"><h3>色彩 · 文字 / 主色 / 语义</h3>
+    <span>主色写死 1 个 hex；语义色一律 14% 淡底 + 同色文字；单屏彩色元素 ≤2 处</span></div>
+  <table class="tbl">
+    <tr><th>token</th><th>值</th><th>对比度（实测）</th><th>场景</th></tr>
+    <tr><td><code>--text-primary</code></td><td>#e6ebf2</td><td>{{x.x:1}}</td><td>正文与标题</td></tr>
+    <tr><td><code>--accent</code></td><td>#6ea8fe</td><td>{{x.x:1}}</td><td>主操作</td></tr>
+  </table>
+
+  <div class="subhead"><h3>字号 6 级 · 间距 · 圆角 · 动效 · 层级</h3>
+    <span>每级渲染真实中文；间距只用 6 的倍数</span></div>
+  <table class="tbl">
+    <tr><th>档</th><th>值</th><th>用途</th></tr>
+    <tr><td>caption</td><td>11/16</td><td>角标 / 辅助</td></tr>
+    <tr><td>body</td><td>15/24</td><td>正文</td></tr>
+    <tr><td>headline</td><td>22/32</td><td>区块标题</td></tr>
+  </table>
+  <p class="note"><b>版本策略：</b>{{token 改动如何通知下游；旧值保留多久；谁能改}}。</p>
+</section>
+
+<!-- ══════════ 03 三方向 ══════════ -->
+<section id="dirs">
+  <div class="shead"><span class="no">03</span><h2>三个方向</h2>
+    <span class="sub">纯 CSS 线框示意，不许截图；缺点要对得上技术栈能力边界</span></div>
+  <div class="grid3">
+    <div>
+      <div class="canvas" style="width:100%;height:180px"><span class="badge">A</span></div>
+      <p class="note"><b>优点：</b>{{1 条}}<br><b>缺点：</b>{{1 条}}</p>
+    </div>
+    <div>
+      <div class="canvas" style="width:100%;height:180px"><span class="badge">B</span></div>
+      <p class="note"><b>优点：</b><br><b>缺点：</b></p>
+    </div>
+    <div>
+      <div class="canvas" style="width:100%;height:180px"><span class="badge">C</span></div>
+      <p class="note"><b>优点：</b><br><b>缺点：</b></p>
+    </div>
+  </div>
+  <p class="note"><b>推荐 A</b>，理由（必须回答 01 节里的痛点）：</p>
+</section>
+
+<!-- ══════════ 04 页面地图 ══════════ -->
+<section id="map">
+  <div class="shead"><span class="no">04</span><h2>页面地图</h2>
+    <span class="sub">每个改动页都要有一行，并指向稿位；没稿位的页等于没设计</span></div>
+  <table class="tbl">
+    <tr><th>#</th><th>页面 / 路由</th><th>这一版怎么变</th><th>稿位</th></tr>
+    <tr class="hi"><td>F1</td><td>{{/route · 名称}}</td><td>{{改什么，落到组件/布局}}</td><td>{{桌面 D1 / 手机 M1}}</td></tr>
+    <tr><td>F2</td><td></td><td></td><td></td></tr>
+    <tr><td>A1</td><td>{{后台 /route}}</td><td></td><td></td></tr>
+  </table>
+</section>
+
+<!-- ══════════ 05 高保真 ══════════ -->
+<section id="frames">
+  <div class="shead"><span class="no">05</span><h2>高保真</h2>
+    <span class="sub">1180×730 / 390×844 固定画布；真实字段填满，禁 Lorem；空白 >15% 视为没做完</span></div>
+
+  <div class="tabs"><span class="tab on">D1 · {{页面}}</span><span class="tab">D2 · {{页面}}</span>
+    <span class="tab">D3 · {{页面}}</span></div>
+  <div class="wrap">
+    <div class="canvas"><span class="badge">D1 · 1180×730</span>
+      <!-- 用项目真实字段与示例数据；媒体位用 3–5 个 CSS 形状模拟构图，不用纯色块 -->
+    </div>
+  </div>
+
+  <div class="subhead"><h3>手机稿</h3><span>同一套 token、同一套规则；1024 与 390 都看一遍</span></div>
+  <div class="wrap"><div class="canvas m"><span class="badge">M1 · 390×844</span></div></div>
+</section>
+
+<!-- ══════════ 06 组件规格 ══════════ -->
+<section id="spec">
+  <div class="shead"><span class="no">06</span><h2>组件规格</h2>
+    <span class="sub">尺寸 / 颜色（引用 token 名）/ 圆角 / 内边距，能直接映射到 {{框架}}</span></div>
+  <table class="tbl">
+    <tr><th>组件</th><th>尺寸</th><th>颜色</th><th>圆角</th><th>内边距</th><th>9 态表现</th></tr>
+    <tr><td>卡片</td><td></td><td><code>--surface-panel</code></td><td><code>--radius-md</code></td><td><code>--space-3</code></td><td>默认/hover/active/focus/disabled/loading/error/空值/超长</td></tr>
+    <tr><td>按钮</td><td></td><td><code>--accent</code></td><td><code>--radius-sm</code></td><td></td><td></td></tr>
+    <tr><td>胶囊</td><td></td><td></td><td><code>--radius-pill</code></td><td></td><td></td></tr>
+    <tr><td>输入域</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>列表行</td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<!-- ══════════ 07 状态矩阵 ══════════ -->
+<section id="states">
+  <div class="shead"><span class="no">07</span><h2>状态矩阵</h2>
+    <span class="sub">空态与错误态必须同时给出「发生了什么」和「下一步做什么」</span></div>
+  <div class="states">
+    <div class="statebox"><div class="hd">空态 · 无数据</div><div class="bd">
+      <div>{{没有数据时说什么 + 一个可点的下一步}}<br><span class="ghost">去添加</span></div></div></div>
+    <div class="statebox"><div class="hd">错误态 · 请求失败</div><div class="bd">
+      <div>{{发生了什么（可读的原因）}}<br><span class="ghost">重试</span></div></div></div>
+    <div class="statebox"><div class="hd">无权限 · 403</div><div class="bd">
+      <div>{{当前角色能看到什么}}<br><span class="ghost">返回</span></div></div></div>
+    <div class="statebox"><div class="hd">超长文案 · 40 字标题</div><div class="bd">
+      <div style="text-align:left">{{验证两行截断后高度不变、栅格不塌；完整值进 title}}</div></div></div>
+    <div class="statebox"><div class="hd">加载中</div><div class="bd"><div>{{骨架只在首屏用，翻页用底部「正在加载…」}}</div></div></div>
+    <div class="statebox"><div class="hd">窄窗口 · 1100px</div><div class="bd"><div>{{哪一列收、怎么收}}</div></div></div>
+  </div>
+</section>
+
+<!-- ══════════ 08 落地与风险 ══════════ -->
+<section id="plan">
+  <div class="shead"><span class="no">08</span><h2>落地顺序与风险</h2>
+    <span class="sub">五步，每步可独立验收、可独立回滚；风险逐条对应技术栈能力边界</span></div>
+  <table class="tbl">
+    <tr><th>#</th><th>做什么</th><th>产出</th><th>能否独立验收</th><th>回滚</th></tr>
+    <tr class="hi"><td>1</td><td>{{先落 token}}</td><td>{{token 文件 + 硬编码清零}}</td><td>能：{{grep 命令，剩余 0}}</td><td>{{怎么退}}</td></tr>
+    <tr><td>2</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>3</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>4</td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>5</td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <p class="note"><b>风险：</b>本栈做不到什么（逐条对应能力边界）；1100px 窄窗口怎么办；1024 以下是否牺牲某块内容。</p>
+</section>
+
+</div>
+</body>
+</html>
