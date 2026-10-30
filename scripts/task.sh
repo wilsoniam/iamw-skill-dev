@@ -361,18 +361,31 @@ case "$cmd" in
 
   hook)
     cat <<'EOF'
-把下面整段复制到项目根的终端执行，即可安装 commit-msg hook（校验提交信息格式）：
+把下面整段复制到项目根的终端执行，安装两个 hook：
 
+# 1) commit-msg：校验提交信息格式（类型(主题): 一句话 + 任务 ID 行）
 cat > .git/hooks/commit-msg <<'HOOK'
 #!/bin/sh
-# dev-flow 提交信息校验；格式规范见 skill 的 references/00-总览与命名规范.md 第三节
 exec bash "$HOME/.codebuddy/skills/dev-flow/scripts/task.sh" verify-msg "$1"
 HOOK
-chmod +x .git/hooks/commit-msg
-echo "已安装 .git/hooks/commit-msg"
 
-卸载：rm .git/hooks/commit-msg
-说明：hook 在本机生效，不进版本库；团队统一安装请把这段写进项目 README 或 task.sh hook 的输出由 CI 执行。
+# 2) pre-commit：拒绝提交内部文档（公开性分级见 skill 的 00-总览第二节）
+cat > .git/hooks/pre-commit <<'HOOK'
+#!/bin/sh
+bad=$(git diff --cached --name-only | grep -E '^docs/internal/' || true)
+if [ -n "$bad" ]; then
+  echo "拒绝提交：以下文件属于内部文档（docs/internal/）：" >&2
+  echo "$bad" >&2
+  echo "确认仓库不公开仍要提交，用 git commit --no-verify" >&2
+  exit 1
+fi
+HOOK
+
+chmod +x .git/hooks/commit-msg .git/hooks/pre-commit
+echo "已安装 .git/hooks/commit-msg 与 .git/hooks/pre-commit"
+
+卸载：rm .git/hooks/commit-msg .git/hooks/pre-commit
+说明：hook 在本机生效、不进版本库；团队统一安装请把这段写进项目 README。
 EOF
     ;;
 
