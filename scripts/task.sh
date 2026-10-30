@@ -314,12 +314,16 @@ case "$cmd" in
     first="$(printf '%s\n' "$body" | sed -n 1p)"
     printf '%s\n' "$first" | grep -qE '^(feat|fix|perf|refactor|test|docs|chore)\([^)]+\): .+' \
       || die "首行应为「<类型>(<主题>): 一句话」，类型限 feat|fix|perf|refactor|test|docs|chore（当前：${first}）"
-    if printf '%s\n' "$body" | grep -qE '^任务：T-[0-9]{8}-.+'; then
-      :
-    elif printf '%s\n' "$body" | grep -qF '任务：紧急（止血，24h 内补记）'; then
-      :
+    if [ -f "$PWD/tasks/INDEX.md" ]; then
+      if printf '%s\n' "$body" | grep -qE '^任务：T-[0-9]{8}-.+'; then
+        :
+      elif printf '%s\n' "$body" | grep -qF '任务：紧急（止血，24h 内补记）'; then
+        :
+      else
+        die "正文缺「任务：T-YYYYMMDD-主题」行；紧急止血例外写「任务：紧急（止血，24h 内补记）」"
+      fi
     else
-      die "正文缺「任务：T-YYYYMMDD-主题」行；紧急止血例外写「任务：紧急（止血，24h 内补记）」"
+      echo "（本仓库无 tasks/INDEX.md 台账，跳过任务 ID 校验 —— 任务 ID 的锚点就是台账）"
     fi
     echo "提交信息格式 OK"
     ;;

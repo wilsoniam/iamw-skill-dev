@@ -148,6 +148,12 @@ say "verify-msg 紧急止血例外"
 printf 'fix(止血): 先限流兜底\n\n任务：紧急（止血，24h 内补记）\n' > msg-urgent.txt
 expect_ok bash "$TASK" verify-msg msg-urgent.txt
 
+say "verify-msg：无 tasks/INDEX.md 台账时跳过任务 ID 校验"
+mkdir -p noledger
+printf 'chore(x): 只有首行\n\n正文\n' > noledger/m.txt
+expect_ok sh -c "cd noledger && bash '$TASK' verify-msg m.txt"
+expect_grep "跳过任务 ID 校验" sh -c "cd noledger && bash '$TASK' verify-msg m.txt"
+
 ## 六、hook
 say "hook 打印安装命令"
 expect_grep "commit-msg" bash "$TASK" hook

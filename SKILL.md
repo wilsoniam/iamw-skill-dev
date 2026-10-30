@@ -231,4 +231,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.24（2026-10-31） · 变更记录见 `references/99-变更记录.md`
+版本：1.25（2026-10-31） · 变更记录见 `references/99-变更记录.md`
