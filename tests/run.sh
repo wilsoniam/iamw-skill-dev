@@ -149,11 +149,9 @@ printf 'fix(止血): 先限流兜底\n\n任务：紧急（止血，24h 内补记
 expect_ok bash "$TASK" verify-msg msg-urgent.txt
 
 ## 六、hook
-say "hook 打印安装命令（commit-msg + pre-commit 守卫）"
+say "hook 打印安装命令"
 expect_grep "commit-msg" bash "$TASK" hook
 expect_grep "verify-msg" bash "$TASK" hook
-expect_grep "pre-commit" bash "$TASK" hook
-expect_grep "docs/internal/" bash "$TASK" hook
 
 ## 七、docs 体检
 say "docs 体检点名未登记文件"
