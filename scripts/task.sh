@@ -249,7 +249,7 @@ case "$cmd" in
             06) expect="迁移" ;;
             07) expect="整改" ;;
             13|14) expect="需求" ;;
-            11) expect="不建" ;;
+            11|16) expect="不建" ;;
             *) expect="?" ;;
           esac
           if [ "$expect" = "?" ]; then

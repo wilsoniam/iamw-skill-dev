@@ -94,8 +94,13 @@ expect_ok bash "$TASK" new 改动 不该建 --flow "11 知识沉淀与代码地�
 expect_grep "不建任务清单" bash "$TASK" check
 rm tasks/改动-不该建.md; drop_index_line "T-$(date +%Y%m%d)-不该建"
 
+say "check 抓「16 代码审查也不建清单」"
+expect_ok bash "$TASK" new 改动 审查不该建 --flow "16 代码审查 / 阶段 1"
+expect_grep "不建任务清单" bash "$TASK" check
+rm tasks/改动-审查不该建.md; drop_index_line "T-$(date +%Y%m%d)-审查不该建"
+
 say "check 抓未知流程编号"
-expect_ok bash "$TASK" new 改动 新流程 --flow "16 未来主题 / 阶段 1"
+expect_ok bash "$TASK" new 改动 新流程 --flow "17 未来主题 / 阶段 1"
 expect_grep "未知流程编号" bash "$TASK" check
 rm tasks/改动-新流程.md; drop_index_line "T-$(date +%Y%m%d)-新流程"
 expect_ok bash "$TASK" check
