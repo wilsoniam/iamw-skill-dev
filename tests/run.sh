@@ -179,5 +179,10 @@ expect_ok env DOCS_DIR=notes bash "$TASK" docs
 expect_grep "notes/AI-上下文-x.md" env DOCS_DIR=notes bash "$TASK" docs
 expect_grep "共 1 份文档，0 份未登记" env DOCS_DIR=notes bash "$TASK" docs
 
+say "init 支持 DOCS_DIR（建对应的知识根目录）"
+rm -rf notes2
+expect_ok env DOCS_DIR=notes2 bash "$TASK" init
+[ -d notes2 ] && ok || bad "init 没有建 notes2/"
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

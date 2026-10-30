@@ -104,8 +104,9 @@ shift || true
 case "$cmd" in
   init)
     ensure_index
-    mkdir -p "$PWD/docs" "$PWD/scripts"
-    echo "已就绪：tasks/INDEX.md、tasks/done/、docs/、scripts/"
+    dd="${DOCS_DIR:-docs}"
+    mkdir -p "$PWD/$dd" "$PWD/scripts"
+    echo "已就绪：tasks/INDEX.md、tasks/done/、${dd}/、scripts/"
     echo "下一步：task.sh new <类型> <主题> --flow \"<编号 流程名> / 阶段 <N>\" --ref <依据>"
     ;;
 
