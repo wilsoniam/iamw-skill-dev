@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# dev-flow 回归测试：task.sh 全命令矩阵（正常 + 异常路径）。
+# 跑法：bash tests/run.sh（任意目录均可；测试在临时目录里跑，结束自动清理）
+# 新增 task.sh 行为时先在这里加用例再改脚本 —— skill 要求项目有测试，自己也一样。
+set -u
+
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TASK="$SELF_DIR/../scripts/task.sh"
+
+PASS=0; FAIL=0
+say() { printf '\n## %s\n' "$*"; }
+ok()  { PASS=$((PASS + 1)); }
+bad() { FAIL=$((FAIL + 1)); printf '  [失败] %s\n' "$*" >&2; }
+
+expect_ok() { # 期望退出码 0
+  if out="$("$@" 2>&1)"; then ok; else bad "应成功却失败：$* → $out"; fi
+}
+expect_fail() { # 期望非 0
+  if out="$("$@" 2>&1)"; then bad "应失败却成功：$*"; else ok; fi
+}
+expect_grep() { # 期望输出包含子串：expect_grep "子串" 命令...
+  want="$1"; shift
+  out="$("$@" 2>&1)"; rc=$?
+  case "$out" in
+    *"$want"*) ok ;;
+    *) bad "输出应含「$want」（rc=$rc）：$* → $(printf '%s' "$out" | head -1)" ;;
+  esac
+}
+drop_index_line() { # 从台账删一行：drop_index_line <ID>
+  grep -vF "| $1 |" tasks/INDEX.md > tasks/INDEX.md.tmp && mv tasks/INDEX.md.tmp tasks/INDEX.md
+}
+
+T="$(mktemp -d "${TMPDIR:-/tmp}/devflow-test.XXXXXX")"
+trap 'rm -rf "$T"' EXIT
+cd "$T" || exit 1
+
+## 一、init / new / stage / list
+say "init 建目录与台账"
+expect_ok bash "$TASK" init
+[ -f tasks/INDEX.md ] && ok || bad "缺 tasks/INDEX.md"
+
+say "new 正常（改动 + 02 流程）"
+expect_ok bash "$TASK" new 改动 观测打点 --flow "02 可观测性与SLO / 阶段 2" --ref 无
+[ -f tasks/改动-观测打点.md ] && ok || bad "缺任务文件"
+
+say "new 非法类型被拒"
+expect_fail bash "$TASK" new 玩耍 主题
+
+say "new 同主题重复被拒"
+expect_fail bash "$TASK" new 改动 观测打点 --flow "02 可观测性与SLO / 阶段 2"
+
+say "new 未知参数被拒"
+expect_fail bash "$TASK" new 改动 别的 --flow "02 x / 阶段 1" --extra
+
+say "stage 推进并写文件头"
+expect_ok bash "$TASK" stage 改动 观测打点 3 "等你确认时间线"
+expect_grep "上次停在：" sed -n "s/^上次停在：/上次停在：/p" tasks/改动-观测打点.md
+
+say "stage 不存在的任务被拒"
+expect_fail bash "$TASK" stage 改动 不存在 2
+
+say "list active 只看进行中"
+expect_grep "观测打点" bash "$TASK" list active
+expect_grep "进行中" bash "$TASK" list active
+
+say "check 全绿（合法任务）"
+expect_ok bash "$TASK" check
+
+## 二、流程↔类型映射校验
+say "check 抓流程↔类型不匹配（需求文件挂 04 流程）"
+expect_ok bash "$TASK" new 需求 挂错流程 --flow "04 性能治理 / 阶段 1"
+expect_grep "流程↔类型不匹配" bash "$TASK" check
+rm tasks/需求-挂错流程.md; drop_index_line "T-$(date +%Y%m%d)-挂错流程"
+
+say "check 抓「11 不建清单」"
+expect_ok bash "$TASK" new 改动 不该建 --flow "11 知识沉淀与代码地图 / 阶段 1"
+expect_grep "不建任务清单" bash "$TASK" check
+rm tasks/改动-不该建.md; drop_index_line "T-$(date +%Y%m%d)-不该建"
+
+say "check 抓未知流程编号"
+expect_ok bash "$TASK" new 改动 新流程 --flow "16 未来主题 / 阶段 1"
+expect_grep "未知流程编号" bash "$TASK" check
+rm tasks/改动-新流程.md; drop_index_line "T-$(date +%Y%m%d)-新流程"
+expect_ok bash "$TASK" check
+
+## 三、done / drop / 归档
+say "done 带状态后缀"
+expect_ok bash "$TASK" done 改动 观测打点 "有残留项"
+expect_grep "已完成（有残留项）" sed -n "s/^状态：//p" tasks/done/*.md
+expect_grep "已完成（有残留项）" bash "$TASK" list
+
+say "done 不存在的任务被拒"
+expect_fail bash "$TASK" done 改动 观测打点
+
+say "drop 带作废原因"
+expect_ok bash "$TASK" new 任务 尖峰 --flow "04 性能治理 / 阶段 3" --ref 无
+expect_ok bash "$TASK" drop 任务 尖峰 "验证无收益，结论进 ADR"
+expect_grep "作废（验证无收益" sed -n "s/^状态：//p" tasks/done/*尖峰*.md
+expect_ok bash "$TASK" check
+
+## 四、check 抓损坏场景
+say "check 抓缺字段（删「上次停在」行）"
+expect_ok bash "$TASK" new 改动 缺字段 --flow "05 重构与代码质量 / 阶段 1"
+sed "/^上次停在：/d" tasks/改动-缺字段.md > tasks/改动-缺字段.md.tmp && mv tasks/改动-缺字段.md.tmp tasks/改动-缺字段.md
+expect_grep "上次停在" bash "$TASK" check
+rm tasks/改动-缺字段.md; drop_index_line "T-$(date +%Y%m%d)-缺字段"
+
+say "check 抓孤儿清单（删台账行）"
+expect_ok bash "$TASK" new 改动 孤儿 --flow "08 测试与交付 / 阶段 2"
+drop_index_line "T-$(date +%Y%m%d)-孤儿"
+expect_grep "台账里没有这一行" bash "$TASK" check
+rm tasks/改动-孤儿.md
+
+say "check 抓坏台账（产出文件指向不存在路径）"
+expect_ok bash "$TASK" new 改动 坏台账 --flow "10 前端体验 / 阶段 1"
+sed "s|tasks/改动-坏台账.md|tasks/改动-幽灵.md|" tasks/INDEX.md > tasks/INDEX.md.tmp && mv tasks/INDEX.md.tmp tasks/INDEX.md
+expect_grep "台账指向的文件不存在" bash "$TASK" check
+drop_index_line "T-$(date +%Y%m%d)-坏台账"
+rm tasks/改动-坏台账.md
+expect_ok bash "$TASK" check
+
+## 五、verify-msg
+say "verify-msg 合格"
+printf 'fix(入队): 同一请求并发触发两次入队\n\n加请求级去重键。\n\n任务：T-20261031-重复入队\n' > msg-ok.txt
+expect_ok bash "$TASK" verify-msg msg-ok.txt
+
+say "verify-msg 首行格式不对"
+printf '修了个bug\n\n任务：T-20261031-x\n' > msg-bad1.txt
+expect_fail bash "$TASK" verify-msg msg-bad1.txt
+expect_grep "首行应为" bash "$TASK" verify-msg msg-bad1.txt
+
+say "verify-msg 缺任务行"
+printf 'fix(x): y\n\n没有任务行\n' > msg-bad2.txt
+expect_fail bash "$TASK" verify-msg msg-bad2.txt
+expect_grep "正文缺" bash "$TASK" verify-msg msg-bad2.txt
+
+say "verify-msg 紧急止血例外"
+printf 'fix(止血): 先限流兜底\n\n任务：紧急（止血，24h 内补记）\n' > msg-urgent.txt
+expect_ok bash "$TASK" verify-msg msg-urgent.txt
+
+## 六、hook
+say "hook 打印安装命令"
+expect_grep "commit-msg" bash "$TASK" hook
+expect_grep "verify-msg" bash "$TASK" hook
+
+printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ] || exit 1

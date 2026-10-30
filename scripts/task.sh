@@ -20,9 +20,10 @@ usage() {
   task.sh stage <类型> <主题> <N> [一句话待确认]
   task.sh drop  <类型> <主题> <作废原因>
   task.sh done  <类型> <主题> [状态后缀]     # 如 "有残留项"，状态变「已完成（有残留项）」
-  task.sh check
+  task.sh check                              # 含流程↔类型映射校验（映射表与 SKILL.md 同步维护）
   task.sh list  [active]                     # active 只打印表头与进行中行
   task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
+  task.sh hook                               # 打印 commit-msg hook 的安装命令（自己复制执行）
 类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
 示例：
   task.sh init
@@ -219,6 +220,30 @@ case "$cmd" in
       esac
       ftype="${base_name%%-*}"
       need_type "$ftype" 2>/dev/null || { echo "文件名类型非法 [$ftype] → ${f}（合法：${TYPES}）"; problems=$((problems + 1)); }
+      # 流程↔类型映射校验（映射表须与 SKILL.md「标准开场」的类型表同步维护，tests/run.sh 有回归）
+      flow_line="$(sed -n 's/^流程：//p' "$f" | head -1)"
+      fnum="${flow_line%% *}"
+      case "$fnum" in
+        [0-9][0-9])
+          case "$fnum" in
+            02|05|08|10|12) expect="改动" ;;
+            03|09|15) expect="修复" ;;
+            04) expect="任务" ;;
+            06) expect="迁移" ;;
+            07) expect="整改" ;;
+            13|14) expect="需求" ;;
+            11) expect="不建" ;;
+            *) expect="?" ;;
+          esac
+          if [ "$expect" = "?" ]; then
+            echo "未知流程编号 [$fnum]（新流程要同步 SKILL 类型表与本脚本）→ ${f}"; problems=$((problems + 1))
+          elif [ "$expect" = "不建" ]; then
+            echo "流程 ${fnum} 不建任务清单（产出在 docs/）→ ${f}"; problems=$((problems + 1))
+          elif [ "$expect" != "$ftype" ]; then
+            echo "流程↔类型不匹配：${fnum} 应为「${expect}」，文件类型是「${ftype}」→ ${f}"; problems=$((problems + 1))
+          fi
+          ;;
+      esac
       st="$(sed -n 's/^状态：//p' "$f" | head -1)"
       case "$st" in
         进行中*) ;;
@@ -292,6 +317,23 @@ case "$cmd" in
       die "正文缺「任务：T-YYYYMMDD-主题」行；紧急止血例外写「任务：紧急（止血，24h 内补记）」"
     fi
     echo "提交信息格式 OK"
+    ;;
+
+  hook)
+    cat <<'EOF'
+把下面整段复制到项目根的终端执行，即可安装 commit-msg hook（校验提交信息格式）：
+
+cat > .git/hooks/commit-msg <<'HOOK'
+#!/bin/sh
+# dev-flow 提交信息校验；格式规范见 skill 的 references/00-总览与命名规范.md 第三节
+exec bash "$HOME/.codebuddy/skills/dev-flow/scripts/task.sh" verify-msg "$1"
+HOOK
+chmod +x .git/hooks/commit-msg
+echo "已安装 .git/hooks/commit-msg"
+
+卸载：rm .git/hooks/commit-msg
+说明：hook 在本机生效，不进版本库；团队统一安装请把这段写进项目 README 或 task.sh hook 的输出由 CI 执行。
+EOF
     ;;
 
   *)
