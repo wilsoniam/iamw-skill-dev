@@ -36,7 +36,7 @@ cd "$T" || exit 1
 
 ## 零、静态检查：$var 后不许紧跟非 ASCII（bash 3.2 会把中文字节并入变量名）
 say "静态检查：变量引用紧邻中文必须用花括号（\${var}）"
-if LC_ALL=C grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^ -~]' "$TASK"; then
+if LC_ALL=C grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^ -~]' "$TASK" "$SELF_DIR/run.sh"; then
   bad "上面这些行的 \$var 后紧跟非 ASCII 字符，改成 \${var}（否则 bash 3.2 报 unbound variable）"
 else
   ok

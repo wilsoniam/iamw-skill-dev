@@ -279,6 +279,9 @@ case "$cmd" in
       archived=$((archived + 1))
       id="$(task_id_of "$f")"
       [ -n "$id" ] || { echo "缺任务 ID → ${f}（处置：补「任务 ID」行）"; problems=$((problems + 1)); }
+      for k in "${keys[@]}"; do
+        grep -q "^$k" "$f" || { echo "归档缺字段 [$k] → ${f}（处置：补该字段行）"; problems=$((problems + 1)); }
+      done
       st="$(sed -n 's/^状态：//p' "$f" | head -1)"
       case "$st" in
         已完成*|作废*) ;;
