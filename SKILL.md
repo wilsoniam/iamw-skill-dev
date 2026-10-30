@@ -150,8 +150,8 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 3. `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh done <类型> <主题>` 归档并更新台账；
    有残留项就带后缀：`done <类型> <主题> "有残留项"`（状态变「已完成（有残留项）」，紧急补记同理）；
    走不下去用 `drop`。
-4. 提交信息按 `references/00-总览与命名规范.md` 第三节的提交规范（类型 + 主题 + 任务 ID），
-   格式拿不准先跑 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh verify-msg` 校验。
+4. 提交与分支按 `references/00-提交与版本规范.md`（类型 + 主题 + 任务 ID；分支、标签、撤销与
+   AI 操作 git 的红线也在那份），格式拿不准先跑 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh verify-msg` 校验。
 5. 报告要写清：做成了什么、什么没测、什么被推翻、下一步是什么。
 
 最容易退化的三条见 `references/00-纪律.md` 第五节 —— 不在这里重复抄，
@@ -183,7 +183,8 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 ### references/
 
 - `00-纪律.md`：全部约束（事实 / 流程 / 改动 / 验收），任何步骤前先读。
-- `00-总览与命名规范.md`：文档清单、目录规范、任务文件头与台账格式、提交规范、新增主题的五件套。
+- `00-总览与命名规范.md`：文档清单、目录规范（含公开性分级与根目录替换）、任务文件头与台账格式、新增主题的五件套。
+- `00-提交与版本规范.md`：提交信息与粒度、分支、标签与 semver、撤销、AI 操作 git 的七条红线。
 - `01-上下文模板.md`：项目事实快照模板，按主题追加字段。
 - `02`~`15`：14 份主题流程（编号从 02 起，01 被上下文模板占用），每份含 3–6 个阶段的提示词与门禁，统一从「阶段 1」编号。
 - `12a-参照样例-阅读指南.md`：12 阶段 3 的质量基准（值得学 / 别学 / 怎么读），只在需要校准粒度时读。
@@ -230,4 +231,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.23（2026-10-31） · 变更记录见 `references/99-变更记录.md`
+版本：1.24（2026-10-31） · 变更记录见 `references/99-变更记录.md`

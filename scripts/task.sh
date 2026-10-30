@@ -393,7 +393,7 @@ case "$cmd" in
 
 cat > .git/hooks/commit-msg <<'HOOK'
 #!/bin/sh
-# dev-flow 提交信息校验；格式规范见 skill 的 references/00-总览与命名规范.md 第三节
+# dev-flow 提交信息校验；格式规范见 skill 的 references/00-提交与版本规范.md
 exec bash "$HOME/.codebuddy/skills/dev-flow/scripts/task.sh" verify-msg "$1"
 HOOK
 chmod +x .git/hooks/commit-msg
