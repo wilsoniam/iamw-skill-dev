@@ -52,7 +52,8 @@ description: 分阶段、可验收、可交接的开发流程体系。按痛点�
 L1 中途影响面超出判据，立刻停下升 L2。
 
 **零散整理也能触发**：用户说「整理一下」「检查一下」「现在是什么状态」「哪些没弄完」→
-跑 `task.sh check` + `task.sh docs`，把结论和处置建议报出来（算 L0 只读；要动文件先问）。
+跑 `task.sh check` + `task.sh docs`（根分离项目加 `DOCS_DIR=notes`），把结论和处置建议报出来
+（算 L0 只读；要动文件先问）。
 
 **紧急通道**：线上正在坏（用户已在受影响）时，先止血，不等上下文、不等台账。
 止血后 24 小时内补 `docs/复盘-<日期>-<事件>.md` 与任务清单，状态写「已完成（补记）」。
@@ -92,6 +93,7 @@ L1 中途影响面超出判据，立刻停下升 L2。
 1. 读 `references/00-纪律.md`，确认约束；纪律优先于用户当次的要求。
 2. 读对应主题的流程文件，按它的阶段顺序推进，不跳阶段。
 3. 目录还没建就跑一次 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh init`（建 `tasks/INDEX.md`、`tasks/done/`、`docs/`、`scripts/`）。
+   项目用根分离（内部知识放 `notes/`）时加前缀：`DOCS_DIR=notes bash .../task.sh init`（见 `00-总览` 第二节）。
 4. 项目没有 `docs/AI-上下文-<项目>.md` 时，用 `references/01-上下文模板.md` 产出它，
    只填当前主题需要的字段，**事实必须可查证，查不到写「未测」**，然后停下等确认。
 5. 开工前建任务。类型只有六种，按流程对应着选：
@@ -227,4 +229,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.20（2026-10-31） · 变更记录见 `references/99-变更记录.md`
+版本：1.21（2026-10-31） · 变更记录见 `references/99-变更记录.md`
