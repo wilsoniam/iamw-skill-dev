@@ -26,6 +26,14 @@ expect_grep() { # 期望输出包含子串：expect_grep "子串" 命令...
     *) bad "输出应含「${want}」（rc=${rc}）：$* → $(printf '%s' "$out" | head -1)" ;;
   esac
 }
+expect_not_grep() { # 期望输出不含子串：expect_not_grep "子串" 命令...
+  want="$1"; shift
+  out="$("$@" 2>&1)"; rc=$?
+  case "$out" in
+    *"$want"*) bad "输出不应含「${want}」（rc=${rc}）：$*" ;;
+    *) ok ;;
+  esac
+}
 drop_index_line() { # 从台账删一行：drop_index_line <ID>
   grep -vF "| $1 |" tasks/INDEX.md > tasks/INDEX.md.tmp && mv tasks/INDEX.md.tmp tasks/INDEX.md
 }
@@ -211,6 +219,11 @@ expect_grep "无文件头日期" bash "$TASK" docs
 say "docs 体检：INDEX 中的已作废行被列出"
 printf '# 文档索引\n\n| 文件 | 状态 |\n|---|---|\n| docs/诊断-旧.md | 已作废 |\n' > docs/INDEX.md
 expect_grep "docs/诊断-旧.md | 已作废" bash "$TASK" docs
+
+say "docs 体检：审查-*.md 是合法类型（16 的产出）"
+printf '# 审查：示例\n\n- 审查日期：2026-10-01\n' > docs/审查-示例.md
+expect_not_grep "类型未登记 [审查-示例]" bash "$TASK" docs
+rm docs/审查-示例.md
 
 say "docs 体检：类型未登记被点名"
 printf '# 乱命名\n\n- 日期：2026-10-01\n' > docs/随便一个.md
