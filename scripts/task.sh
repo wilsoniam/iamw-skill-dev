@@ -324,24 +324,25 @@ case "$cmd" in
     ;;
 
   docs)
-    [ -d "$PWD/docs" ] || die "没有 docs/ 目录。先执行 task.sh init"
-    idx="$PWD/docs/INDEX.md"
-    echo "== docs/ 体检 =="
+    dd="${DOCS_DIR:-docs}"
+    [ -d "$PWD/$dd" ] || die "没有 ${dd}/ 目录。先执行 task.sh init（或用 DOCS_DIR 指定别的知识根目录）"
+    idx="$PWD/$dd/INDEX.md"
+    echo "== ${dd}/ 体检 =="
     total=0; unlisted=0
-    for f in "$PWD"/docs/*.md "$PWD"/docs/*/*.md; do
+    for f in "$PWD/$dd"/*.md "$PWD/$dd"/*/*.md; do
       [ -e "$f" ] || continue
       rel="${f#"$PWD"/}"
-      [ "$rel" = "docs/INDEX.md" ] && continue
+      [ "$rel" = "${dd}/INDEX.md" ] && continue
       total=$((total + 1))
       echo "  $rel"
       if [ ! -f "$idx" ] || ! grep -qF "$rel" "$idx" 2>/dev/null; then
-        echo "    ! 未登记进 docs/INDEX.md"
+        echo "    ! 未登记进 ${dd}/INDEX.md"
         unlisted=$((unlisted + 1))
       fi
     done
 
     echo "--- 类型分布（按文件名前缀）---"
-    for f in "$PWD"/docs/*.md "$PWD"/docs/*/*.md; do
+    for f in "$PWD/$dd"/*.md "$PWD/$dd"/*/*.md; do
       [ -e "$f" ] || continue
       b="$(basename "$f" .md)"
       [ "$b" = "INDEX" ] && continue
@@ -349,12 +350,12 @@ case "$cmd" in
     done | sort | uniq -c | sort -rn | awk '{printf "  %2d  %s\n", $1, $2}'
 
     echo "--- 子目录建议（根目录同类 ≥3 份）---"
-    for f in "$PWD"/docs/*.md; do
+    for f in "$PWD/$dd"/*.md; do
       [ -e "$f" ] || continue
       b="$(basename "$f" .md)"
       [ "$b" = "INDEX" ] && continue
       printf '%s\n' "${b%%-*}"
-    done | sort | uniq -c | awk '$1 >= 3 {printf "  建议建 docs/%s/（根目录已有 %d 份，子目录内去掉类型前缀）\n", $2, $1}'
+    done | sort | uniq -c | awk -v d="$dd" '$1 >= 3 {printf "  建议建 %s/%s/（根目录已有 %d 份，子目录内去掉类型前缀）\n", d, $2, $1}'
 
     echo "共 ${total} 份文档，${unlisted} 份未登记；未登记不阻塞流程，只影响检索。"
     ;;

@@ -171,5 +171,13 @@ printf '# 文档索引\n\n| docs/诊断-示例.md |\n| docs/设计-a.md |\n| doc
 expect_grep "建议建 docs/设计/" bash "$TASK" docs
 expect_grep "共 4 份文档，0 份未登记" bash "$TASK" docs
 
+say "DOCS_DIR 可指向别的知识根目录（内部知识放 notes/ 并 gitignore）"
+mkdir -p notes
+printf '# 内部上下文\n' > notes/AI-上下文-x.md
+printf '# 索引\n\n| notes/AI-上下文-x.md |\n' > notes/INDEX.md
+expect_ok env DOCS_DIR=notes bash "$TASK" docs
+expect_grep "notes/AI-上下文-x.md" env DOCS_DIR=notes bash "$TASK" docs
+expect_grep "共 1 份文档，0 份未登记" env DOCS_DIR=notes bash "$TASK" docs
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
