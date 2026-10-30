@@ -207,5 +207,19 @@ say "docs 体检：INDEX 中的已作废行被列出"
 printf '# 文档索引\n\n| 文件 | 状态 |\n|---|---|\n| docs/诊断-旧.md | 已作废 |\n' > docs/INDEX.md
 expect_grep "docs/诊断-旧.md | 已作废" bash "$TASK" docs
 
+say "docs 体检：类型未登记被点名"
+printf '# 乱命名\n\n- 日期：2026-10-01\n' > docs/随便一个.md
+expect_grep "类型未登记" bash "$TASK" docs
+
+say "DOCS_STRICT=1：有问题按失败退出"
+expect_fail env DOCS_STRICT=1 bash "$TASK" docs
+rm docs/随便一个.md
+
+say "DOCS_STRICT=1：干净目录通过"
+rm -rf clean && mkdir clean
+printf '# 代码地图\n\n- 日期：2026-10-01\n' > clean/代码地图.md
+printf '# 索引\n\n| clean/代码地图.md |\n' > clean/INDEX.md
+expect_ok env DOCS_STRICT=1 DOCS_DIR=clean bash "$TASK" docs
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

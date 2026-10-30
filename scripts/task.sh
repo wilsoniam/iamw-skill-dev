@@ -352,8 +352,9 @@ case "$cmd" in
     idx="$PWD/$dd/INDEX.md"
     echo "== ${dd}/ 体检 =="
     stale_days="${DOCS_STALE_DAYS:-90}"
+    strict="${DOCS_STRICT:-0}"
     now_e="$(date +%s)"
-    total=0; unlisted=0; nodate=0; stale=0
+    total=0; unlisted=0; nodate=0; stale=0; badtype=0
     for f in "$PWD/$dd"/*.md "$PWD/$dd"/*/*.md; do
       [ -e "$f" ] || continue
       rel="${f#"$PWD"/}"
@@ -381,6 +382,12 @@ case "$cmd" in
         echo "    ! 未登记进 ${dd}/INDEX.md"
         unlisted=$((unlisted + 1))
       fi
+      tb="$(basename "$rel" .md)"
+      case "$tb" in
+        AI-*|诊断-*|SLO-*|规约-*|测试策略|治理-*|体验-*|代码地图|立项-*|复盘-*|bug-*|部署-*|设计规范-*|设计-*|ui-*) ;;
+        *) echo "    ! 类型未登记 [${tb}]（先登记进 00-总览第二节，或改成已登记的类型）"
+           badtype=$((badtype + 1)) ;;
+      esac
     done
 
     echo "--- 类型分布（按文件名前缀）---"
@@ -405,8 +412,12 @@ case "$cmd" in
       if [ -n "$stale_rows" ]; then printf '%s\n' "$stale_rows"; else echo "  （无）"; fi
     fi
 
-    echo "共 ${total} 份文档，${unlisted} 份未登记，${nodate} 份无文件头日期，${stale} 份超 ${stale_days} 天未更新"
+    echo "共 ${total} 份文档，${unlisted} 份未登记，${nodate} 份无文件头日期，${stale} 份超 ${stale_days} 天未更新，${badtype} 份类型未登记"
     echo "未登记不阻塞流程，只影响检索；超期文档先看是否还能用，过时就改状态。"
+    if [ "$strict" = "1" ] && [ $((unlisted + nodate + badtype)) -gt 0 ]; then
+      echo "DOCS_STRICT=1：存在未登记 / 无日期 / 类型未登记的文件，按失败退出（CI 用这个模式）。"
+      exit 1
+    fi
     ;;
 
   hook)
