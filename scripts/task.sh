@@ -19,9 +19,10 @@ usage() {
   task.sh new   <类型> <主题> [--flow "04 性能治理 / 阶段 3"] [--ref "docs/诊断-x.md"]
   task.sh stage <类型> <主题> <N> [一句话待确认]
   task.sh drop  <类型> <主题> <作废原因>
-  task.sh done  <类型> <主题>
+  task.sh done  <类型> <主题> [状态后缀]     # 如 "有残留项"，状态变「已完成（有残留项）」
   task.sh check
-  task.sh list
+  task.sh list  [active]                     # active 只打印表头与进行中行
+  task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
 类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
 示例：
   task.sh init
@@ -29,6 +30,9 @@ usage() {
   task.sh stage 任务 首屏 4 "等你确认基线"
   task.sh drop 任务 首屏 "尖峰验证无收益，结论进 ADR"
   task.sh done 任务 首屏
+  task.sh done 任务 首屏 "有残留项"
+  task.sh list active
+  git commit --file=<(echo "fix(签名): 回滚旧版本时跳过校验"; echo; echo "任务：T-20261029-签名") # 之后可 verify-msg 校验
 EOF
 }
 
@@ -77,7 +81,7 @@ archive() {
   replace_line "$file" "起：" "起：${start:-$today}   止：$today"
   replace_line "$file" "状态：" "状态：$stline"
   mv "$file" "$target"
-  if grep -q "| $id |" "$index"; then
+  if grep -qF "| $id |" "$index"; then
     awk -F'|' -v OFS='|' -v id="$id" -v st=" $idxst " -v end=" $today " \
       -v out=" tasks/done/$stamp-$type-$theme.md " '
       {
@@ -159,7 +163,7 @@ case "$cmd" in
     replace_line "$file" "流程：" "流程：$base / 阶段 $n"
     replace_line "$file" "当前阶段：" "当前阶段：$n${note:+（${note}）}"
     replace_line "$file" "上次停在：" "上次停在：$today 阶段 $n${note:+ → $note}"
-    if grep -q "| $id |" "$index"; then
+    if grep -qF "| $id |" "$index"; then
       awk -F'|' -v OFS='|' -v id="$id" -v n="$n" '
         {
           t = $2
@@ -179,11 +183,12 @@ case "$cmd" in
     ;;
 
   done)
-    type="${1:-}"; theme="${2:-}"
+    type="${1:-}"; theme="${2:-}"; suffix="${3:-}"
     [ -n "$type" ] && [ -n "$theme" ] || { usage; exit 1; }
     file="$tasks/$type-$theme.md"
     [ -f "$file" ] || die "没有进行中的 $file"
-    archive "$file" "$type" "$theme" "已完成" "已完成"
+    st="已完成${suffix:+（${suffix}）}"
+    archive "$file" "$type" "$theme" "$st" "$st"
     ;;
 
   drop)
@@ -197,7 +202,7 @@ case "$cmd" in
   check)
     [ -d "$tasks" ] || die "没有 tasks/ 目录。先执行 task.sh init"
     problems=0; active=0; archived=0
-    keys=("任务 ID：" "流程：" "状态：" "当前阶段：" "依据：" "起：")
+    keys=("任务 ID：" "流程：" "状态：" "当前阶段：" "上次停在：" "依据：" "起：")
 
     for f in "$tasks"/*.md; do
       [ -e "$f" ] || continue
@@ -224,7 +229,7 @@ case "$cmd" in
         ""|无|http*) ;;
         *) [ -e "$PWD/$ref_path" ] || { echo "依据文件不存在 → ${ref_path}（${f}）"; problems=$((problems + 1)); } ;;
       esac
-      grep -q "| $id |" "$index" 2>/dev/null || { echo "台账里没有这一行 → ${id}（${f}）"; problems=$((problems + 1)); }
+      grep -qF "| $id |" "$index" 2>/dev/null || { echo "台账里没有这一行 → ${id}（${f}）"; problems=$((problems + 1)); }
     done
 
     for f in "$tasks"/done/*.md; do
@@ -259,7 +264,34 @@ case "$cmd" in
 
   list)
     [ -f "$index" ] || die "还没有台账（tasks/INDEX.md）"
-    cat "$index"
+    if [ "${1:-}" = "active" ]; then
+      awk -F'|' 'NR<=2 || index($5, "进行中") > 0' "$index"
+    else
+      cat "$index"
+    fi
+    ;;
+
+  verify-msg)
+    src="${1:--}"
+    if [ "$src" = "-" ]; then
+      [ -t 0 ] && { usage; exit 1; }
+      body="$(cat)"
+    elif [ -f "$src" ]; then
+      body="$(cat "$src")"
+    else
+      die "找不到提交信息文件：$src（从 stdin 读用 - 或省略参数）"
+    fi
+    first="$(printf '%s\n' "$body" | sed -n 1p)"
+    printf '%s\n' "$first" | grep -qE '^(feat|fix|perf|refactor|test|docs|chore)\([^)]+\): .+' \
+      || die "首行应为「<类型>(<主题>): 一句话」，类型限 feat|fix|perf|refactor|test|docs|chore（当前：${first}）"
+    if printf '%s\n' "$body" | grep -qE '^任务：T-[0-9]{8}-.+'; then
+      :
+    elif printf '%s\n' "$body" | grep -qF '任务：紧急（止血，24h 内补记）'; then
+      :
+    else
+      die "正文缺「任务：T-YYYYMMDD-主题」行；紧急止血例外写「任务：紧急（止血，24h 内补记）」"
+    fi
+    echo "提交信息格式 OK"
     ;;
 
   *)
