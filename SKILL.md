@@ -198,7 +198,8 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
   `list` 打印台账（`list active` 只看进行中）、
   `verify-msg` 校验提交信息格式（首行 `<类型>(<主题>): 一句话` + 正文任务 ID 行，紧急止血例外）、
   `hook` 打印 commit-msg hook 的安装命令（复制到项目根执行，不直接写 `.git/`）、
-  `docs` 体检 docs/（点名未登记 INDEX 的文件、类型分布、同类 ≥3 的子目录建议；
+  `docs` 体检 docs/（点名未登记 INDEX 与无文件头日期的文件、超期未更新提示
+  —— `DOCS_STALE_DAYS` 默认 90 天、类型分布、同类 ≥3 的子目录建议、INDEX 中已作废/已过期清单；
   项目用根分离时 `DOCS_DIR=notes` 指定别的知识根目录，`init` 同样认这个变量）。
 
 ### tests/
@@ -229,4 +230,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.21（2026-10-31） · 变更记录见 `references/99-变更记录.md`
+版本：1.22（2026-10-31） · 变更记录见 `references/99-变更记录.md`

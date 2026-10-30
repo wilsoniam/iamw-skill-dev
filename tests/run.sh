@@ -184,5 +184,15 @@ rm -rf notes2
 expect_ok env DOCS_DIR=notes2 bash "$TASK" init
 [ -d notes2 ] && ok || bad "init 没有建 notes2/"
 
+say "docs 体检：超期未更新与无文件头日期"
+printf '# 旧文档\n\n- 日期：2020-01-01\n' > docs/诊断-旧.md
+expect_grep "天未更新" bash "$TASK" docs
+printf '# 无日期文档\n\n没有日期字段\n' > docs/诊断-无日期.md
+expect_grep "无文件头日期" bash "$TASK" docs
+
+say "docs 体检：INDEX 中的已作废行被列出"
+printf '# 文档索引\n\n| 文件 | 状态 |\n|---|---|\n| docs/诊断-旧.md | 已作废 |\n' > docs/INDEX.md
+expect_grep "docs/诊断-旧.md | 已作废" bash "$TASK" docs
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

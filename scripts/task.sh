@@ -329,13 +329,32 @@ case "$cmd" in
     [ -d "$PWD/$dd" ] || die "没有 ${dd}/ 目录。先执行 task.sh init（或用 DOCS_DIR 指定别的知识根目录）"
     idx="$PWD/$dd/INDEX.md"
     echo "== ${dd}/ 体检 =="
-    total=0; unlisted=0
+    stale_days="${DOCS_STALE_DAYS:-90}"
+    now_e="$(date +%s)"
+    total=0; unlisted=0; nodate=0; stale=0
     for f in "$PWD/$dd"/*.md "$PWD/$dd"/*/*.md; do
       [ -e "$f" ] || continue
       rel="${f#"$PWD"/}"
       [ "$rel" = "${dd}/INDEX.md" ] && continue
       total=$((total + 1))
-      echo "  $rel"
+      d="$(awk 'NR<=12 { if (match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) { print substr($0, RSTART, 10); exit } }' "$f")"
+      note=""
+      if [ -z "$d" ]; then
+        note="[无文件头日期]"; nodate=$((nodate + 1))
+      else
+        e="$(date -j -f "%Y-%m-%d" "$d" +%s 2>/dev/null || date -d "$d" +%s 2>/dev/null || true)"
+        if [ -n "$e" ]; then
+          age=$(( (now_e - e) / 86400 ))
+          if [ "$age" -gt "$stale_days" ]; then
+            note="[${d}，${age} 天未更新]"; stale=$((stale + 1))
+          else
+            note="[${d}]"
+          fi
+        else
+          note="[${d}]"
+        fi
+      fi
+      echo "  ${rel}    ${note}"
       if [ ! -f "$idx" ] || ! grep -qF "$rel" "$idx" 2>/dev/null; then
         echo "    ! 未登记进 ${dd}/INDEX.md"
         unlisted=$((unlisted + 1))
@@ -358,7 +377,14 @@ case "$cmd" in
       printf '%s\n' "${b%%-*}"
     done | sort | uniq -c | awk -v d="$dd" '$1 >= 3 {printf "  建议建 %s/%s/（根目录已有 %d 份，子目录内去掉类型前缀）\n", d, $2, $1}'
 
-    echo "共 ${total} 份文档，${unlisted} 份未登记；未登记不阻塞流程，只影响检索。"
+    if [ -f "$idx" ]; then
+      stale_rows="$(grep -E '\| *(已作废|已过期)' "$idx" 2>/dev/null || true)"
+      echo "--- INDEX 中的已作废/已过期（可清内容或移入 archive/）---"
+      if [ -n "$stale_rows" ]; then printf '%s\n' "$stale_rows"; else echo "  （无）"; fi
+    fi
+
+    echo "共 ${total} 份文档，${unlisted} 份未登记，${nodate} 份无文件头日期，${stale} 份超 ${stale_days} 天未更新"
+    echo "未登记不阻塞流程，只影响检索；超期文档先看是否还能用，过时就改状态。"
     ;;
 
   hook)
