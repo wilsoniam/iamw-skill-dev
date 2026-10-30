@@ -24,6 +24,7 @@ usage() {
   task.sh list  [active]                     # active 只打印表头与进行中行
   task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
   task.sh hook                               # 打印 commit-msg hook 的安装命令（自己复制执行）
+  task.sh docs                               # docs/ 体检：未登记 INDEX 的文件、类型分布、子目录建议
 类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
 示例：
   task.sh init
@@ -317,6 +318,42 @@ case "$cmd" in
       die "正文缺「任务：T-YYYYMMDD-主题」行；紧急止血例外写「任务：紧急（止血，24h 内补记）」"
     fi
     echo "提交信息格式 OK"
+    ;;
+
+  docs)
+    [ -d "$PWD/docs" ] || die "没有 docs/ 目录。先执行 task.sh init"
+    idx="$PWD/docs/INDEX.md"
+    echo "== docs/ 体检 =="
+    total=0; unlisted=0
+    for f in "$PWD"/docs/*.md "$PWD"/docs/*/*.md; do
+      [ -e "$f" ] || continue
+      rel="${f#"$PWD"/}"
+      [ "$rel" = "docs/INDEX.md" ] && continue
+      total=$((total + 1))
+      echo "  $rel"
+      if [ ! -f "$idx" ] || ! grep -qF "$rel" "$idx" 2>/dev/null; then
+        echo "    ! 未登记进 docs/INDEX.md"
+        unlisted=$((unlisted + 1))
+      fi
+    done
+
+    echo "--- 类型分布（按文件名前缀）---"
+    for f in "$PWD"/docs/*.md "$PWD"/docs/*/*.md; do
+      [ -e "$f" ] || continue
+      b="$(basename "$f" .md)"
+      [ "$b" = "INDEX" ] && continue
+      printf '%s\n' "${b%%-*}"
+    done | sort | uniq -c | sort -rn | awk '{printf "  %2d  %s\n", $1, $2}'
+
+    echo "--- 子目录建议（根目录同类 ≥3 份）---"
+    for f in "$PWD"/docs/*.md; do
+      [ -e "$f" ] || continue
+      b="$(basename "$f" .md)"
+      [ "$b" = "INDEX" ] && continue
+      printf '%s\n' "${b%%-*}"
+    done | sort | uniq -c | awk '$1 >= 3 {printf "  建议建 docs/%s/（根目录已有 %d 份，子目录内去掉类型前缀）\n", $2, $1}'
+
+    echo "共 ${total} 份文档，${unlisted} 份未登记；未登记不阻塞流程，只影响检索。"
     ;;
 
   hook)

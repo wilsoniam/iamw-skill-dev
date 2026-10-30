@@ -143,5 +143,23 @@ say "hook 打印安装命令"
 expect_grep "commit-msg" bash "$TASK" hook
 expect_grep "verify-msg" bash "$TASK" hook
 
+## 七、docs 体检
+say "docs 体检点名未登记文件"
+printf '# 诊断：示例\n' > docs/诊断-示例.md
+expect_grep "未登记进 docs/INDEX.md" bash "$TASK" docs
+expect_grep "共 1 份文档" bash "$TASK" docs
+
+say "登记后不再点名"
+printf '# 文档索引\n\n| 文件 | 类型 |\n|---|---|\n| docs/诊断-示例.md | 诊断 |\n' > docs/INDEX.md
+expect_grep "共 1 份文档，0 份未登记" bash "$TASK" docs
+
+say "根目录同类 ≥3 份给出子目录建议"
+printf '# a\n' > docs/设计-a.md
+printf '# b\n' > docs/设计-b.md
+printf '# c\n' > docs/设计-c.md
+printf '# 文档索引\n\n| docs/诊断-示例.md |\n| docs/设计-a.md |\n| docs/设计-b.md |\n| docs/设计-c.md |\n' > docs/INDEX.md
+expect_grep "建议建 docs/设计/" bash "$TASK" docs
+expect_grep "共 4 份文档，0 份未登记" bash "$TASK" docs
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

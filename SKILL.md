@@ -190,7 +190,8 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
   `check` 自检（缺字段 / 类型非法 / 流程↔类型映射 / 依据文件不存在 / 孤儿清单 / 坏台账，有问题返回非 0）、
   `list` 打印台账（`list active` 只看进行中）、
   `verify-msg` 校验提交信息格式（首行 `<类型>(<主题>): 一句话` + 正文任务 ID 行，紧急止血例外）、
-  `hook` 打印 commit-msg hook 的安装命令（复制到项目根执行，不直接写 `.git/`）。
+  `hook` 打印 commit-msg hook 的安装命令（复制到项目根执行，不直接写 `.git/`）、
+  `docs` 体检 docs/（点名未登记 INDEX 的文件、类型分布、同类 ≥3 的子目录建议）。
 
 ### tests/
 
@@ -216,7 +217,8 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 - `assets/体验-骨架.md`：10 的体验指标表。
 - `assets/代码地图-骨架.md`：11 的六章节结构。
 - `assets/bug-骨架.md`：15 的按需 bug 文档。
+- `assets/文档索引-骨架.md`：`docs/INDEX.md` 的结构（状态枚举与维护时机）。
 
 ---
 
-版本：1.13（2026-10-31） · 变更记录见 `references/99-变更记录.md`
+版本：1.14（2026-10-31） · 变更记录见 `references/99-变更记录.md`
