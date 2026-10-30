@@ -47,6 +47,19 @@ need_type() {
   esac
 }
 
+need_theme() {
+  case "$1" in
+    "") die "主题不能为空" ;;
+    */*|*\\*|*" "*|*".."*) die "主题名不能含空格、斜杠或 ..（会破坏文件名与台账解析，用 - 连接）：$1" ;;
+  esac
+}
+
+need_stage() {
+  case "$1" in
+    ''|*[!0-9]*) die "阶段号必须是数字：$1" ;;
+  esac
+}
+
 ensure_index() {
   mkdir -p "$tasks/done"
   if [ ! -f "$index" ]; then
@@ -114,6 +127,7 @@ case "$cmd" in
     type="${1:-}"; theme="${2:-}"
     [ -n "$type" ] && [ -n "$theme" ] || { usage; exit 1; }
     need_type "$type"
+    need_theme "$theme"
     shift 2 || true
     flow="待填"; ref="无"
     while [ $# -gt 0 ]; do
@@ -157,6 +171,7 @@ case "$cmd" in
   stage)
     type="${1:-}"; theme="${2:-}"; n="${3:-}"; note="${4:-}"
     [ -n "$type" ] && [ -n "$theme" ] && [ -n "$n" ] || { usage; exit 1; }
+    need_stage "$n"
     file="$tasks/$type-$theme.md"
     [ -f "$file" ] || die "没有进行中的 $file"
     id="$(task_id_of "$file")"

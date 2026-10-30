@@ -60,6 +60,13 @@ expect_fail bash "$TASK" new 改动 观测打点 --flow "02 可观测性与SLO /
 say "new 未知参数被拒"
 expect_fail bash "$TASK" new 改动 别的 --flow "02 x / 阶段 1" --extra
 
+say "new 主题名含空格/斜杠被拒"
+expect_fail bash "$TASK" new 改动 "带 空格" --flow "05 重构与代码质量 / 阶段 1"
+expect_fail bash "$TASK" new 改动 "带/斜杠" --flow "05 重构与代码质量 / 阶段 1"
+
+say "stage 非数字阶段号被拒"
+expect_fail bash "$TASK" stage 改动 观测打点 abc
+
 say "stage 推进并写文件头"
 expect_ok bash "$TASK" stage 改动 观测打点 3 "等你确认时间线"
 expect_grep "上次停在：" sed -n "s/^上次停在：/上次停在：/p" tasks/改动-观测打点.md
