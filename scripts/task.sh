@@ -212,15 +212,15 @@ case "$cmd" in
       [ "$base_name" = "INDEX.md" ] && continue
       active=$((active + 1))
       for k in "${keys[@]}"; do
-        grep -q "^$k" "$f" || { echo "缺字段 [$k] → $f"; problems=$((problems + 1)); }
+        grep -q "^$k" "$f" || { echo "缺字段 [$k] → ${f}（处置：补该字段行）"; problems=$((problems + 1)); }
       done
       id="$(task_id_of "$f")"
       case "$id" in
         T-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*) ;;
-        *) echo "任务 ID 格式不对（应为 T-YYYYMMDD-主题）→ $f"; problems=$((problems + 1)) ;;
+        *) echo "任务 ID 格式不对（应为 T-YYYYMMDD-主题）→ ${f}（处置：改文件头）"; problems=$((problems + 1)) ;;
       esac
       ftype="${base_name%%-*}"
-      need_type "$ftype" 2>/dev/null || { echo "文件名类型非法 [$ftype] → ${f}（合法：${TYPES}）"; problems=$((problems + 1)); }
+      need_type "$ftype" 2>/dev/null || { echo "文件名类型非法 [$ftype] → ${f}（合法：${TYPES}；处置：改文件名类型，或先把新类型登记进命名规范）"; problems=$((problems + 1)); }
       # 流程↔类型映射校验（映射表须与 SKILL.md「标准开场」的类型表同步维护，tests/run.sh 有回归）
       flow_line="$(sed -n 's/^流程：//p' "$f" | head -1)"
       fnum="${flow_line%% *}"
@@ -237,36 +237,36 @@ case "$cmd" in
             *) expect="?" ;;
           esac
           if [ "$expect" = "?" ]; then
-            echo "未知流程编号 [$fnum]（新流程要同步 SKILL 类型表与本脚本）→ ${f}"; problems=$((problems + 1))
+            echo "未知流程编号 [$fnum]（新流程要同步 SKILL 类型表与本脚本）→ ${f}（处置：修正「流程」字段的编号）"; problems=$((problems + 1))
           elif [ "$expect" = "不建" ]; then
-            echo "流程 ${fnum} 不建任务清单（产出在 docs/）→ ${f}"; problems=$((problems + 1))
+            echo "流程 ${fnum} 不建任务清单（产出在 docs/）→ ${f}（处置：删除该清单，内容并入 docs/）"; problems=$((problems + 1))
           elif [ "$expect" != "$ftype" ]; then
-            echo "流程↔类型不匹配：${fnum} 应为「${expect}」，文件类型是「${ftype}」→ ${f}"; problems=$((problems + 1))
+            echo "流程↔类型不匹配：${fnum} 应为「${expect}」，文件类型是「${ftype}」→ ${f}（处置：改文件名类型或修正「流程」字段）"; problems=$((problems + 1))
           fi
           ;;
       esac
       st="$(sed -n 's/^状态：//p' "$f" | head -1)"
       case "$st" in
         进行中*) ;;
-        *) echo "进行中文件的「状态」应为「进行中…」→ ${f}（当前：${st:-空}）"; problems=$((problems + 1)) ;;
+        *) echo "进行中文件的「状态」应为「进行中…」→ ${f}（当前：${st:-空}；处置：改为「进行中」）"; problems=$((problems + 1)) ;;
       esac
       ref_path="$(sed -n 's/^依据：//p' "$f" | head -1 | cut -d'#' -f1 | tr -d ' ')"
       case "$ref_path" in
         ""|无|http*) ;;
-        *) [ -e "$PWD/$ref_path" ] || { echo "依据文件不存在 → ${ref_path}（${f}）"; problems=$((problems + 1)); } ;;
+        *) [ -e "$PWD/$ref_path" ] || { echo "依据文件不存在 → ${ref_path}（${f}；处置：补文件或把「依据」改成「无」）"; problems=$((problems + 1)); } ;;
       esac
-      grep -qF "| $id |" "$index" 2>/dev/null || { echo "台账里没有这一行 → ${id}（${f}）"; problems=$((problems + 1)); }
+      grep -qF "| $id |" "$index" 2>/dev/null || { echo "台账里没有这一行 → ${id}（${f}；处置：在 INDEX.md 补行，或这是孤儿清单就删掉）"; problems=$((problems + 1)); }
     done
 
     for f in "$tasks"/done/*.md; do
       [ -e "$f" ] || continue
       archived=$((archived + 1))
       id="$(task_id_of "$f")"
-      [ -n "$id" ] || { echo "缺任务 ID → $f"; problems=$((problems + 1)); }
+      [ -n "$id" ] || { echo "缺任务 ID → ${f}（处置：补「任务 ID」行）"; problems=$((problems + 1)); }
       st="$(sed -n 's/^状态：//p' "$f" | head -1)"
       case "$st" in
         已完成*|作废*) ;;
-        *) echo "归档文件状态应为「已完成…」或「作废…」→ ${f}（当前：${st:-空}）"; problems=$((problems + 1)) ;;
+        *) echo "归档文件状态应为「已完成…」或「作废…」→ ${f}（当前：${st:-空}；处置：改成对应状态）"; problems=$((problems + 1)) ;;
       esac
     done
 
@@ -278,13 +278,16 @@ case "$cmd" in
         p="${out}"
         p="${p# }"; p="${p% }"
         [ -z "$p" ] && continue
-        [ -e "$PWD/$p" ] || { echo "台账指向的文件不存在 → ${p}（${id}）"; problems=$((problems + 1)); }
+        [ -e "$PWD/$p" ] || { echo "台账指向的文件不存在 → ${p}（${id}；处置：修正路径、补文件，或对该任务跑 done 让它指向 done/）"; problems=$((problems + 1)); }
       done <"$index"
     else
-      echo "没有 tasks/INDEX.md"; problems=$((problems + 1))
+      echo "没有 tasks/INDEX.md（处置：先跑 task.sh init）"; problems=$((problems + 1))
     fi
 
     echo "检查完成：进行中 $active 个，已归档 $archived 个，问题 $problems 个"
+    if [ "$problems" -gt 0 ]; then
+      echo "处置原则：先列出要动的文件/字段再动手（done / drop / 改文件头 / 补 INDEX 行），不许悄悄删。"
+    fi
     [ "$problems" -eq 0 ] || exit 1
     ;;
 
@@ -305,7 +308,7 @@ case "$cmd" in
     elif [ -f "$src" ]; then
       body="$(cat "$src")"
     else
-      die "找不到提交信息文件：$src（从 stdin 读用 - 或省略参数）"
+      die "找不到提交信息文件：${src}（从 stdin 读用 - 或省略参数）"
     fi
     first="$(printf '%s\n' "$body" | sed -n 1p)"
     printf '%s\n' "$first" | grep -qE '^(feat|fix|perf|refactor|test|docs|chore)\([^)]+\): .+' \

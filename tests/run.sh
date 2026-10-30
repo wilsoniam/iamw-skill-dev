@@ -23,7 +23,7 @@ expect_grep() { # 期望输出包含子串：expect_grep "子串" 命令...
   out="$("$@" 2>&1)"; rc=$?
   case "$out" in
     *"$want"*) ok ;;
-    *) bad "输出应含「$want」（rc=$rc）：$* → $(printf '%s' "$out" | head -1)" ;;
+    *) bad "输出应含「${want}」（rc=${rc}）：$* → $(printf '%s' "$out" | head -1)" ;;
   esac
 }
 drop_index_line() { # 从台账删一行：drop_index_line <ID>
@@ -33,6 +33,14 @@ drop_index_line() { # 从台账删一行：drop_index_line <ID>
 T="$(mktemp -d "${TMPDIR:-/tmp}/devflow-test.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 cd "$T" || exit 1
+
+## 零、静态检查：$var 后不许紧跟非 ASCII（bash 3.2 会把中文字节并入变量名）
+say "静态检查：变量引用紧邻中文必须用花括号（\${var}）"
+if LC_ALL=C grep -nE '\$[A-Za-z_][A-Za-z0-9_]*[^ -~]' "$TASK"; then
+  bad "上面这些行的 \$var 后紧跟非 ASCII 字符，改成 \${var}（否则 bash 3.2 报 unbound variable）"
+else
+  ok
+fi
 
 ## 一、init / new / stage / list
 say "init 建目录与台账"
@@ -70,6 +78,8 @@ expect_ok bash "$TASK" check
 say "check 抓流程↔类型不匹配（需求文件挂 04 流程）"
 expect_ok bash "$TASK" new 需求 挂错流程 --flow "04 性能治理 / 阶段 1"
 expect_grep "流程↔类型不匹配" bash "$TASK" check
+expect_grep "处置：" bash "$TASK" check
+expect_grep "处置原则" bash "$TASK" check
 rm tasks/需求-挂错流程.md; drop_index_line "T-$(date +%Y%m%d)-挂错流程"
 
 say "check 抓「11 不建清单」"
