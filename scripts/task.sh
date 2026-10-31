@@ -15,8 +15,8 @@ today="$(date +%F)"
 usage() {
   cat <<'EOF'
 用法（在项目根执行）：
-  task.sh init
-  task.sh new   <类型> <主题> [--flow "04 性能治理 / 阶段 3"] [--ref "docs/诊断-x.md"]
+  task.sh init [--gitignore]                 # 建目录与台账；带 --gitignore 时把 notes/ 追加进 .gitignore
+  task.sh new   <类型> <主题> [--flow "04 性能治理 / 阶段 3"] [--ref "notes/诊断-x.md"]
   task.sh stage <类型> <主题> <N> [一句话待确认]
   task.sh drop  <类型> <主题> <作废原因>
   task.sh done  <类型> <主题> [状态后缀]     # 如 "有残留项"，状态变「已完成（有残留项）」
@@ -24,11 +24,11 @@ usage() {
   task.sh list  [active]                     # active 只打印表头与进行中行
   task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
   task.sh hook                               # 打印 commit-msg hook 的安装命令（自己复制执行）
-  task.sh docs                               # docs/ 体检：未登记 INDEX 的文件、类型分布、子目录建议
+  task.sh notes                               # notes/ 体检：未登记 INDEX 的文件、类型分布、子目录建议
 类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
 示例：
   task.sh init
-  task.sh new 任务 首屏 --flow "04 性能治理 / 阶段 3" --ref docs/诊断-首屏.md
+  task.sh new 任务 首屏 --flow "04 性能治理 / 阶段 3" --ref notes/诊断-首屏.md
   task.sh stage 任务 首屏 4 "等你确认基线"
   task.sh drop 任务 首屏 "尖峰验证无收益，结论进 ADR"
   task.sh done 任务 首屏
@@ -74,6 +74,20 @@ ensure_index() {
   fi
 }
 
+# 把 notes/ 追加进 .gitignore（幂等）；只有 init --gitignore 会调用
+add_gitignore() {
+  local f="$PWD/.gitignore"
+  if [ -f "$f" ] && grep -qE '^/?notes/?$' "$f"; then
+    echo ".gitignore 已含 notes/，未改动"
+    return 0
+  fi
+  if [ -f "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null)" ]; then
+    printf '\n' >>"$f"
+  fi
+  printf 'notes/\n' >>"$f"
+  echo "已把 notes/ 追加进 .gitignore"
+}
+
 # 用前缀匹配整行替换，避免中文正则问题
 replace_line() {
   local f="$1" prefix="$2" repl="$3"
@@ -116,10 +130,21 @@ shift || true
 
 case "$cmd" in
   init)
+    gi=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --gitignore) gi=1; shift ;;
+        *) die "init 未知参数：${1}（只支持 --gitignore）" ;;
+      esac
+    done
     ensure_index
-    dd="${DOCS_DIR:-docs}"
-    mkdir -p "$PWD/$dd" "$PWD/scripts"
-    echo "已就绪：tasks/INDEX.md、tasks/done/、${dd}/、scripts/"
+    mkdir -p "$PWD/notes/adr" "$PWD/scripts"
+    echo "已就绪：tasks/INDEX.md、tasks/done/、notes/、notes/adr/、scripts/"
+    if [ "$gi" = "1" ]; then
+      add_gitignore
+    else
+      echo "提醒：.gitignore 要有 notes/ 一行（或跑 task.sh init --gitignore 自动写入）"
+    fi
     echo "下一步：task.sh new <类型> <主题> --flow \"<编号 流程名> / 阶段 <N>\" --ref <依据>"
     ;;
 
@@ -255,7 +280,7 @@ case "$cmd" in
           if [ "$expect" = "?" ]; then
             echo "未知流程编号 [$fnum]（新流程要同步 SKILL 类型表与本脚本）→ ${f}（处置：修正「流程」字段的编号）"; problems=$((problems + 1))
           elif [ "$expect" = "不建" ]; then
-            echo "流程 ${fnum} 不建任务清单（产出在 docs/）→ ${f}（处置：删除该清单，内容并入 docs/）"; problems=$((problems + 1))
+            echo "流程 ${fnum} 不建任务清单（产出在 notes/）→ ${f}（处置：删除该清单，内容并入 notes/）"; problems=$((problems + 1))
           elif [ "$expect" != "$ftype" ]; then
             echo "流程↔类型不匹配：${fnum} 应为「${expect}」，文件类型是「${ftype}」→ ${f}（处置：改文件名类型或修正「流程」字段）"; problems=$((problems + 1))
           fi
@@ -346,19 +371,18 @@ case "$cmd" in
     echo "提交信息格式 OK"
     ;;
 
-  docs)
-    dd="${DOCS_DIR:-docs}"
-    [ -d "$PWD/$dd" ] || die "没有 ${dd}/ 目录。先执行 task.sh init（或用 DOCS_DIR 指定别的知识根目录）"
-    idx="$PWD/$dd/INDEX.md"
-    echo "== ${dd}/ 体检 =="
-    stale_days="${DOCS_STALE_DAYS:-90}"
-    strict="${DOCS_STRICT:-0}"
+  notes)
+    [ -d "$PWD/notes" ] || die "没有 notes/ 目录。先执行 task.sh init"
+    idx="$PWD/notes/INDEX.md"
+    echo "== notes/ 体检 =="
+    stale_days="${NOTES_STALE_DAYS:-90}"
+    strict="${NOTES_STRICT:-0}"
     now_e="$(date +%s)"
     total=0; unlisted=0; nodate=0; stale=0; badtype=0
-    for f in "$PWD/$dd"/*.md "$PWD/$dd"/*/*.md; do
+    for f in "$PWD/notes"/*.md "$PWD/notes"/*/*.md; do
       [ -e "$f" ] || continue
       rel="${f#"$PWD"/}"
-      [ "$rel" = "${dd}/INDEX.md" ] && continue
+      [ "$rel" = "notes/INDEX.md" ] && continue
       total=$((total + 1))
       d="$(awk 'NR<=12 { if (match($0, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) { print substr($0, RSTART, 10); exit } }' "$f")"
       note=""
@@ -379,7 +403,7 @@ case "$cmd" in
       fi
       echo "  ${rel}    ${note}"
       if [ ! -f "$idx" ] || ! grep -qF "$rel" "$idx" 2>/dev/null; then
-        echo "    ! 未登记进 ${dd}/INDEX.md"
+        echo "    ! 未登记进 notes/INDEX.md"
         unlisted=$((unlisted + 1))
       fi
       tb="$(basename "$rel" .md)"
@@ -391,7 +415,7 @@ case "$cmd" in
     done
 
     echo "--- 类型分布（按文件名前缀）---"
-    for f in "$PWD/$dd"/*.md "$PWD/$dd"/*/*.md; do
+    for f in "$PWD/notes"/*.md "$PWD/notes"/*/*.md; do
       [ -e "$f" ] || continue
       b="$(basename "$f" .md)"
       [ "$b" = "INDEX" ] && continue
@@ -399,23 +423,23 @@ case "$cmd" in
     done | sort | uniq -c | sort -rn | awk '{printf "  %2d  %s\n", $1, $2}'
 
     echo "--- 子目录建议（根目录同类 ≥3 份）---"
-    for f in "$PWD/$dd"/*.md; do
+    for f in "$PWD/notes"/*.md; do
       [ -e "$f" ] || continue
       b="$(basename "$f" .md)"
       [ "$b" = "INDEX" ] && continue
       printf '%s\n' "${b%%-*}"
-    done | sort | uniq -c | awk -v d="$dd" '$1 >= 3 {printf "  建议建 %s/%s/（根目录已有 %d 份，子目录内去掉类型前缀）\n", d, $2, $1}'
+    done | sort | uniq -c | awk -v d="notes" '$1 >= 3 {printf "  建议建 %s/%s/（根目录已有 %d 份，子目录内去掉类型前缀）\n", d, $2, $1}'
 
     if [ -f "$idx" ]; then
       stale_rows="$(grep -E '\| *(已作废|已过期)' "$idx" 2>/dev/null || true)"
-      echo "--- INDEX 中的已作废/已过期（可清内容或移入 archive/）---"
+      echo "--- INDEX 中的已作废/已过期（改状态即可，知识文档不归档不删除）---"
       if [ -n "$stale_rows" ]; then printf '%s\n' "$stale_rows"; else echo "  （无）"; fi
     fi
 
     echo "共 ${total} 份文档，${unlisted} 份未登记，${nodate} 份无文件头日期，${stale} 份超 ${stale_days} 天未更新，${badtype} 份类型未登记"
     echo "未登记不阻塞流程，只影响检索；超期文档先看是否还能用，过时就改状态。"
     if [ "$strict" = "1" ] && [ $((unlisted + nodate + badtype)) -gt 0 ]; then
-      echo "DOCS_STRICT=1：存在未登记 / 无日期 / 类型未登记的文件，按失败退出（CI 用这个模式）。"
+      echo "NOTES_STRICT=1：存在未登记 / 无日期 / 类型未登记的文件，按失败退出（CI 用这个模式）。"
       exit 1
     fi
     ;;

@@ -179,65 +179,79 @@ say "hook 打印安装命令"
 expect_grep "commit-msg" bash "$TASK" hook
 expect_grep "verify-msg" bash "$TASK" hook
 
-## 七、docs 体检
-say "docs 体检点名未登记文件"
-printf '# 诊断：示例\n' > docs/诊断-示例.md
-expect_grep "未登记进 docs/INDEX.md" bash "$TASK" docs
-expect_grep "共 1 份文档" bash "$TASK" docs
+## 七、notes 体检（唯一知识根）
+say "notes 体检点名未登记文件"
+printf '# 诊断：示例\n' > notes/诊断-示例.md
+expect_grep "未登记进 notes/INDEX.md" bash "$TASK" notes
+expect_grep "共 1 份文档" bash "$TASK" notes
 
 say "登记后不再点名"
-printf '# 文档索引\n\n| 文件 | 类型 |\n|---|---|\n| docs/诊断-示例.md | 诊断 |\n' > docs/INDEX.md
-expect_grep "共 1 份文档，0 份未登记" bash "$TASK" docs
+printf '# 文档索引\n\n| 文件 | 类型 |\n|---|---|\n| notes/诊断-示例.md | 诊断 |\n' > notes/INDEX.md
+expect_grep "共 1 份文档，0 份未登记" bash "$TASK" notes
 
 say "根目录同类 ≥3 份给出子目录建议"
-printf '# a\n' > docs/设计-a.md
-printf '# b\n' > docs/设计-b.md
-printf '# c\n' > docs/设计-c.md
-printf '# 文档索引\n\n| docs/诊断-示例.md |\n| docs/设计-a.md |\n| docs/设计-b.md |\n| docs/设计-c.md |\n' > docs/INDEX.md
-expect_grep "建议建 docs/设计/" bash "$TASK" docs
-expect_grep "共 4 份文档，0 份未登记" bash "$TASK" docs
+printf '# a\n' > notes/设计-a.md
+printf '# b\n' > notes/设计-b.md
+printf '# c\n' > notes/设计-c.md
+printf '# 文档索引\n\n| notes/诊断-示例.md |\n| notes/设计-a.md |\n| notes/设计-b.md |\n| notes/设计-c.md |\n' > notes/INDEX.md
+expect_grep "建议建 notes/设计/" bash "$TASK" notes
+expect_grep "共 4 份文档，0 份未登记" bash "$TASK" notes
 
-say "DOCS_DIR 可指向别的知识根目录（内部知识放 notes/ 并 gitignore）"
-mkdir -p notes
-printf '# 内部上下文\n' > notes/AI-上下文-x.md
-printf '# 索引\n\n| notes/AI-上下文-x.md |\n' > notes/INDEX.md
-expect_ok env DOCS_DIR=notes bash "$TASK" docs
-expect_grep "notes/AI-上下文-x.md" env DOCS_DIR=notes bash "$TASK" docs
-expect_grep "共 1 份文档，0 份未登记" env DOCS_DIR=notes bash "$TASK" docs
+say "init 建 notes/ 与 notes/adr/ 并提示 gitignore"
+rm -rf fresh && mkdir fresh
+expect_grep "notes/adr/" sh -c "cd fresh && bash '$TASK' init"
+[ -d fresh/notes/adr ] && ok || bad "init 没有建 fresh/notes/adr/"
+expect_grep "gitignore" sh -c "cd fresh && bash '$TASK' init"
+[ -d fresh/docs ] && bad "init 不应再建 docs/" || ok
+rm -rf fresh
 
-say "init 支持 DOCS_DIR（建对应的知识根目录）"
-rm -rf notes2
-expect_ok env DOCS_DIR=notes2 bash "$TASK" init
-[ -d notes2 ] && ok || bad "init 没有建 notes2/"
+say "init --gitignore 写入 notes/ 且幂等"
+rm -rf gi && mkdir gi
+expect_grep "已把 notes/ 追加进 .gitignore" sh -c "cd gi && bash '$TASK' init --gitignore"
+grep -qxF 'notes/' gi/.gitignore && ok || bad ".gitignore 缺少 notes/ 行"
+expect_grep "已含 notes/" sh -c "cd gi && bash '$TASK' init --gitignore"
+[ "$(grep -cxF 'notes/' gi/.gitignore)" = "1" ] && ok || bad ".gitignore 出现重复的 notes/ 行"
+printf '/notes/\n' > gi/.gitignore
+expect_grep "已含 notes/" sh -c "cd gi && bash '$TASK' init --gitignore"
+rm -rf gi
 
-say "docs 体检：超期未更新与无文件头日期"
-printf '# 旧文档\n\n- 日期：2020-01-01\n' > docs/诊断-旧.md
-expect_grep "天未更新" bash "$TASK" docs
-printf '# 无日期文档\n\n没有日期字段\n' > docs/诊断-无日期.md
-expect_grep "无文件头日期" bash "$TASK" docs
+say "init 默认不动 .gitignore，未知参数被拒"
+rm -rf gi2 && mkdir gi2
+expect_ok sh -c "cd gi2 && bash '$TASK' init"
+[ -f gi2/.gitignore ] && bad "默认 init 不应创建 .gitignore" || ok
+expect_fail sh -c "cd gi2 && bash '$TASK' init --bogus"
+rm -rf gi2
 
-say "docs 体检：INDEX 中的已作废行被列出"
-printf '# 文档索引\n\n| 文件 | 状态 |\n|---|---|\n| docs/诊断-旧.md | 已作废 |\n' > docs/INDEX.md
-expect_grep "docs/诊断-旧.md | 已作废" bash "$TASK" docs
+say "旧的 docs 子命令已移除（统一到 notes 单根）"
+expect_fail bash "$TASK" docs
 
-say "docs 体检：审查-*.md 是合法类型（16 的产出）"
-printf '# 审查：示例\n\n- 审查日期：2026-10-01\n' > docs/审查-示例.md
-expect_not_grep "类型未登记 [审查-示例]" bash "$TASK" docs
-rm docs/审查-示例.md
+say "notes 体检：超期未更新与无文件头日期"
+printf '# 旧文档\n\n- 日期：2020-01-01\n' > notes/诊断-旧.md
+expect_grep "天未更新" bash "$TASK" notes
+printf '# 无日期文档\n\n没有日期字段\n' > notes/诊断-无日期.md
+expect_grep "无文件头日期" bash "$TASK" notes
 
-say "docs 体检：类型未登记被点名"
-printf '# 乱命名\n\n- 日期：2026-10-01\n' > docs/随便一个.md
-expect_grep "类型未登记" bash "$TASK" docs
+say "notes 体检：INDEX 中的已作废行被列出"
+printf '# 文档索引\n\n| 文件 | 状态 |\n|---|---|\n| notes/诊断-旧.md | 已作废 |\n' > notes/INDEX.md
+expect_grep "notes/诊断-旧.md | 已作废" bash "$TASK" notes
 
-say "DOCS_STRICT=1：有问题按失败退出"
-expect_fail env DOCS_STRICT=1 bash "$TASK" docs
-rm docs/随便一个.md
+say "notes 体检：审查-*.md 是合法类型（16 的产出）"
+printf '# 审查：示例\n\n- 审查日期：2026-10-01\n' > notes/审查-示例.md
+expect_not_grep "类型未登记 [审查-示例]" bash "$TASK" notes
+rm notes/审查-示例.md
 
-say "DOCS_STRICT=1：干净目录通过"
-rm -rf clean && mkdir clean
-printf '# 代码地图\n\n- 日期：2026-10-01\n' > clean/代码地图.md
-printf '# 索引\n\n| clean/代码地图.md |\n' > clean/INDEX.md
-expect_ok env DOCS_STRICT=1 DOCS_DIR=clean bash "$TASK" docs
+say "notes 体检：类型未登记被点名"
+printf '# 乱命名\n\n- 日期：2026-10-01\n' > notes/随便一个.md
+expect_grep "类型未登记" bash "$TASK" notes
+
+say "NOTES_STRICT=1：有问题按失败退出"
+expect_fail env NOTES_STRICT=1 bash "$TASK" notes
+
+say "NOTES_STRICT=1：干净目录通过"
+rm -rf notes && mkdir -p notes
+printf '# 代码地图\n\n- 日期：2026-10-01\n' > notes/代码地图.md
+printf '# 索引\n\n| notes/代码地图.md |\n' > notes/INDEX.md
+expect_ok env NOTES_STRICT=1 bash "$TASK" notes
 
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
