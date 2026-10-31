@@ -20,7 +20,8 @@ usage() {
   task.sh stage <类型> <主题> <N> [一句话待确认]
   task.sh drop  <类型> <主题> <作废原因>
   task.sh done  <类型> <主题> [状态后缀]     # 如 "有残留项"，状态变「已完成（有残留项）」
-  task.sh check                              # 含流程↔类型映射校验（映射表与 SKILL.md 同步维护）
+  task.sh check                              # 含流程↔类型映射校验 + 台账「依据」列存在性校验
+  task.sh migrate [--write]                   # 扫描存量 docs/ 引用（台账/清单/知识文档），默认只报告
   task.sh list  [active]                     # active 只打印表头与进行中行
   task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
   task.sh hook                               # 打印 commit-msg hook 的安装命令（自己复制执行）
@@ -242,6 +243,39 @@ case "$cmd" in
     archive "$file" "$type" "$theme" "作废（${reason}）" "作废"
     ;;
 
+  migrate)
+    write=0
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --write) write=1; shift ;;
+        *) die "migrate 未知参数：${1}（只支持 --write）" ;;
+      esac
+    done
+    [ -d "$tasks" ] || [ -d "$PWD/notes" ] || die "既没有 tasks/ 也没有 notes/，先执行 task.sh init"
+    n=0; hit=0
+    for f in "$tasks"/*.md "$tasks"/done/*.md "$PWD/notes"/*.md "$PWD/notes"/*/*.md; do
+      [ -e "$f" ] || continue
+      c="$(grep -cE '(^|[^A-Za-z0-9_./-])docs/' "$f" 2>/dev/null || true)"
+      [ "${c:-0}" -gt 0 ] || continue
+      n=$((n + c)); hit=$((hit + 1))
+      awk -v p="${f#"$PWD"/}" '$0 ~ /(^|[^A-Za-z0-9_.\/-])docs\// { printf "  %s:%d: %s\n", p, NR, $0 }' "$f"
+      if [ "$write" = "1" ]; then
+        sed -E 's#(^|[^A-Za-z0-9_./-])docs/#\1notes/#g' "$f" >"$f.migrate.tmp"
+        mv "$f.migrate.tmp" "$f"
+      fi
+    done
+    if [ "$n" -eq 0 ]; then
+      echo "没有需要迁移的 docs/ 引用"
+      exit 0
+    fi
+    if [ "$write" = "1" ]; then
+      echo "已改写 ${n} 处（docs/ → notes/），涉及 ${hit} 个文件"
+      echo "下一步：task.sh check 与 task.sh notes 各跑一遍，确认引用都能落地"
+    else
+      echo "共 ${n} 处，涉及 ${hit} 个文件；未改动。确认后加 --write：task.sh migrate --write"
+    fi
+    ;;
+
   check)
     [ -d "$tasks" ] || die "没有 tasks/ 目录。先执行 task.sh init"
     problems=0; active=0; archived=0
@@ -323,6 +357,19 @@ case "$cmd" in
         p="${p# }"; p="${p% }"
         [ -z "$p" ] && continue
         [ -e "$PWD/$p" ] || { echo "台账指向的文件不存在 → ${p}（${id}；处置：修正路径、补文件，或对该任务跑 done 让它指向 done/）"; problems=$((problems + 1)); }
+        r="${ref}"
+        r="${r# }"; r="${r% }"
+        case "$r" in
+          ""|无|http*) ;;
+          *)
+            if [ -e "$PWD/$r" ] || [ -e "$PWD/${r}.md" ] || ls "$PWD/$r"*.md >/dev/null 2>&1; then
+              :
+            else
+              echo "台账「依据」指向的文件不存在 → ${r}（${id}；处置：修正路径或改成「无」；docs 迁到 notes 后多是路径没改）"
+              problems=$((problems + 1))
+            fi
+            ;;
+        esac
       done <"$index"
     else
       echo "没有 tasks/INDEX.md（处置：先跑 task.sh init）"; problems=$((problems + 1))

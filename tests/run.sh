@@ -253,5 +253,28 @@ printf '# 代码地图\n\n- 日期：2026-10-01\n' > notes/代码地图.md
 printf '# 索引\n\n| notes/代码地图.md |\n' > notes/INDEX.md
 expect_ok env NOTES_STRICT=1 bash "$TASK" notes
 
+## 八、migrate 与台账依据校验
+say "check 报台账「依据」列死链"
+rm -rf mig && mkdir -p mig/tasks mig/notes
+printf '# 台账\n\n| ID | 流程/阶段 | 主题 | 状态 | 起 | 止 | 产出文件 | 依据 |\n|---|---|---|---|---|---|---|---|\n| T-20260101-a | 13 功能开发 / 阶段 1 | a | 进行中 | 2026-01-01 |  | tasks/需求-a.md | docs/立项-a.md |\n' > mig/tasks/INDEX.md
+printf '# 需求：a\n\n任务 ID：T-20260101-a\n流程：13 功能开发 / 阶段 1\n状态：进行中\n当前阶段：1\n上次停在：2026-01-01 阶段 1\n依据：docs/立项-a.md\n起：2026-01-01   止：\n' > mig/tasks/需求-a.md
+expect_grep "台账「依据」指向的文件不存在" sh -c "cd mig && bash '$TASK' check"
+
+say "migrate 默认只报告，不改文件"
+expect_grep "docs/立项-a.md" sh -c "cd mig && bash '$TASK' migrate"
+grep -q "docs/" mig/tasks/INDEX.md && ok || bad "migrate 默认不应改文件"
+
+say "migrate --write 改写台账与文件头"
+expect_grep "已改写" sh -c "cd mig && bash '$TASK' migrate --write"
+grep -q "notes/立项-a.md" mig/tasks/INDEX.md && ok || bad "台账未改写"
+grep -q "notes/立项-a.md" mig/tasks/需求-a.md && ok || bad "文件头未改写"
+
+say "migrate 不误伤外部样例路径"
+printf '# 设计规范：a\n\n参照 mapit/mapit.media/docs/ui-x.html\n' > mig/notes/设计规范-a.md
+expect_grep "没有需要迁移" sh -c "cd mig && bash '$TASK' migrate"
+
+say "migrate 未知参数被拒"
+expect_fail sh -c "cd mig && bash '$TASK' migrate --force"
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
