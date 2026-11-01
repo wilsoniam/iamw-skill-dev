@@ -50,6 +50,13 @@ else
   ok
 fi
 
+say "所有流程门禁都标了类型（[机械]/[抽样]/[人工]）"
+if LC_ALL=C grep -rn '^\*\*门禁\*\*：' "$SELF_DIR/../references/" 2>/dev/null; then
+  bad "上面这些门禁没打类型标签（照 00-总览「新增主题」第 3 条补）"
+else
+  ok
+fi
+
 ## 一、init / new / stage / list
 say "init 建目录与台账"
 expect_ok bash "$TASK" init

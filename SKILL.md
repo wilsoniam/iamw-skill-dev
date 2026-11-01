@@ -214,7 +214,7 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ### tests/
 
-- `tests/run.sh`：`task.sh` 全命令回归矩阵（103 个断言：正常路径、拒绝路径、check 四类损坏场景、
+- `tests/run.sh`：`task.sh` 全命令回归矩阵（104 个断言：正常路径、拒绝路径、check 四类损坏场景、
   verify-msg 四态、流程↔类型映射三态、notes 单根体检 —— 含 `init` 建 `notes/adr/`、不建 `docs/`、
   旧 `docs` 子命令已移除）。改 `task.sh` 前后各跑一遍；新增行为必须先加用例。
 
@@ -241,4 +241,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.35（2026-11-02） · 变更记录见 `references/99-变更记录.md`
+版本：1.36（2026-11-02） · 变更记录见 `references/99-变更记录.md`
