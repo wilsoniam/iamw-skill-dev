@@ -276,5 +276,42 @@ expect_grep "没有需要迁移" sh -c "cd mig && bash '$TASK' migrate"
 say "migrate 未知参数被拒"
 expect_fail sh -c "cd mig && bash '$TASK' migrate --force"
 
+## 九、端口段（纪律第 16 条）
+say "port 打印本项目端口段与偏移表"
+expect_grep "端口段" bash "$TASK" port
+expect_grep "禁用默认值" bash "$TASK" port
+expect_grep "前端 dev server" bash "$TASK" port
+
+say "port 拒绝特权端口、禁用端口、非数字"
+expect_fail bash "$TASK" port 80
+expect_fail bash "$TASK" port 5173
+expect_fail bash "$TASK" port abc
+
+say "port 接受段内端口并给出占用结论"
+pbase="$(bash "$TASK" port | sed -n 's/^端口段：\([0-9]*\) .*/\1/p')"
+[ -n "$pbase" ] && ok || bad "解析不到端口段基址"
+expect_grep "在本项目端口段" bash "$TASK" port "$pbase"
+
+## 十、设计稿自检（ui）
+say "ui 报占位符、提示文字、外链"
+printf '<html><body>{{主题}}<span class="sub">提示</span><a href="https://x">x</a>Lorem</body></html>' > uibad.html
+expect_fail bash "$TASK" ui uibad.html
+expect_grep "占位符" bash "$TASK" ui uibad.html
+expect_grep "提示文字" bash "$TASK" ui uibad.html
+expect_grep "外链" bash "$TASK" ui uibad.html
+
+say "ui 通过只有 token 的干净稿"
+printf '<html><head><style>:root{--bg:#f7f9fc;--fg:#1a1f26}body{background:var(--bg);color:var(--fg)}</style></head><body>真实内容</body></html>' > uigood.html
+expect_ok bash "$TASK" ui uigood.html
+
+say "ui 抓裸色值与未定义 token"
+printf '<html><head><style>:root{--bg:#fff}body{color:var(--nope);border:1px solid #ccc}</style></head><body>x</body></html>' > uiundef.html
+expect_fail bash "$TASK" ui uiundef.html
+expect_grep "没定义" bash "$TASK" ui uiundef.html
+expect_grep "裸色值" bash "$TASK" ui uiundef.html
+
+say "ui 文件不存在时报错"
+expect_fail bash "$TASK" ui 不存在的.html
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

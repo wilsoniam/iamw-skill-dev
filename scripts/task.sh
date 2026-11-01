@@ -7,6 +7,11 @@ TPL="$SELF_DIR/../assets/任务清单-骨架.md"
 
 TYPES="需求 任务 改动 迁移 整改 修复"
 
+# 端口段（纪律第 16 条）：由项目目录名确定性推导，禁止用常用默认端口
+PORT_SPAN=20
+PORT_SLOTS=500
+PORT_DENY="80 443 3000 3001 4200 5000 5001 5173 5174 8000 8080 8081 8088 8888 9000 9090 3306 5432 6379 27017 9200 11211 10000"
+
 tasks="$PWD/tasks"
 index="$tasks/INDEX.md"
 stamp="$(date +%Y%m%d)"
@@ -22,6 +27,8 @@ usage() {
   task.sh done  <类型> <主题> [状态后缀]     # 如 "有残留项"，状态变「已完成（有残留项）」
   task.sh check                              # 含流程↔类型映射校验 + 台账「依据」列存在性校验
   task.sh migrate [--write]                   # 扫描存量 docs/ 引用（台账/清单/知识文档），默认只报告
+  task.sh port  [端口]                        # 打印本项目端口段，或校验某端口（禁用表/占用/是否在段内）
+  task.sh ui    <HTML 文件>                   # 设计稿自检：占位符/提示文字/外链/裸色值/token 未定义
   task.sh list  [active]                     # active 只打印表头与进行中行
   task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
   task.sh hook                               # 打印 commit-msg hook 的安装命令（自己复制执行）
@@ -59,6 +66,15 @@ need_stage() {
   case "$1" in
     ''|*[!0-9]*) die "阶段号必须是数字：$1" ;;
   esac
+}
+
+# 项目端口基址：同一目录名永远算出同一个值，重启不变
+port_base() {
+  local name h
+  name="$(basename "$PWD")"
+  h="$(printf '%s' "$name" | shasum 2>/dev/null | cut -c1-4)"
+  [ -n "$h" ] || h=0
+  echo $(( 20000 + (16#$h % PORT_SLOTS) * PORT_SPAN ))
 }
 
 ensure_index() {
@@ -241,6 +257,92 @@ case "$cmd" in
     file="$tasks/$type-$theme.md"
     [ -f "$file" ] || die "没有进行中的 $file"
     archive "$file" "$type" "$theme" "作废（${reason}）" "作废"
+    ;;
+
+  port)
+    base="$(port_base)"
+    if [ $# -eq 0 ]; then
+      echo "项目：$(basename "$PWD")"
+      echo "端口段：${base} ~ $((base + PORT_SPAN - 1))"
+      echo "  ${base}  后端 / API"
+      echo "  $((base + 1))  前端 dev server"
+      echo "  $((base + 2))  预览 / 文档服务器"
+      echo "  $((base + 3))  前端 mock / proxy"
+      echo "  $((base + 4))  本机数据库"
+      echo "  $((base + 5))  本机缓存"
+      echo "  $((base + 6))  远程调试"
+      echo "被占用时整段 +${PORT_SPAN}，不要单点改；新基址写回 notes/AI-上下文-<项目>.md"
+      echo "禁用默认值：${PORT_DENY}"
+      exit 0
+    fi
+    p="$1"
+    case "$p" in
+      ''|*[!0-9]*) die "端口必须是数字：${p}" ;;
+    esac
+    p="$((10#$p))"
+    if [ "$p" -lt 1024 ]; then
+      echo "拒绝：${p} 是特权端口（小于 1024）" >&2
+      exit 1
+    fi
+    deny=0
+    for d in $PORT_DENY; do
+      if [ "$d" = "$p" ]; then deny=1; fi
+    done
+    if [ "$deny" = "1" ]; then
+      echo "拒绝：${p} 在禁用表里（常用默认端口，多项目并行必撞）" >&2
+      exit 1
+    fi
+    if [ "$p" -ge "$base" ] && [ "$p" -lt "$((base + PORT_SPAN))" ]; then
+      echo "OK：${p} 在本项目端口段 ${base} ~ $((base + PORT_SPAN - 1)) 内"
+    else
+      echo "提醒：${p} 不在本项目段 ${base} ~ $((base + PORT_SPAN - 1)) 内，跨项目前先确认没在别处登记"
+    fi
+    if command -v lsof >/dev/null 2>&1; then
+      if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
+        echo "被占用：${p} 已有进程监听；整段 +${PORT_SPAN} 平移，或先停掉占用方" >&2
+        exit 1
+      fi
+      echo "空闲：${p} 当前无人监听"
+    fi
+    ;;
+
+  ui)
+    f="${1:-}"
+    [ -n "$f" ] || die "用法：task.sh ui <HTML 设计稿文件>"
+    [ -f "$f" ] || die "找不到文件：${f}"
+    problems=0; passes=0
+    okk() { echo "OK   ${1}"; passes=$((passes + 1)); }
+    nokk() { echo "FAIL ${1}"; problems=$((problems + 1)); }
+
+    n="$(grep -c '{{' "$f" 2>/dev/null || true)"
+    if [ "${n:-0}" -eq 0 ]; then okk "占位符已清空"; else nokk "占位符 {{ 有 ${n} 行残留（处置：全部替换成真实内容）"; fi
+
+    n="$(grep -c 'class="sub"' "$f" 2>/dev/null || true)"
+    if [ "${n:-0}" -eq 0 ]; then okk "提示文字已删净"; else nokk "提示文字 class=\"sub\" 残留 ${n} 处（处置：那是写给设计者的提示，不是给用户的内容，删掉）"; fi
+
+    n="$(grep -cE 'https?://|src="//|href="//' "$f" 2>/dev/null || true)"
+    if [ "${n:-0}" -eq 0 ]; then okk "无外链"; else nokk "外链 ${n} 处（处置：单文件零外链，字体/图标/CDN 一律内联）"; fi
+
+    n="$(grep -cE 'Lorem|示例文本|TODO|FIXME' "$f" 2>/dev/null || true)"
+    if [ "${n:-0}" -eq 0 ]; then okk "无占位文案"; else nokk "占位文案 ${n} 处（处置：换成本项目真实字段与数据）"; fi
+
+    bare="$(grep -oE '#[0-9a-fA-F]{3,8}' "$f" 2>/dev/null | wc -l | tr -d ' ')"
+    defhex="$(grep -oE -- '--[a-zA-Z0-9_-]+[[:space:]]*:[[:space:]]*#[0-9a-fA-F]{3,8}' "$f" 2>/dev/null | wc -l | tr -d ' ')"
+    if [ "$bare" -le "$defhex" ]; then okk "颜色只走 token"; else nokk "裸色值 $((bare - defhex)) 处（处置：改成 var(--token)，只有定义处可以直接写 hex）"; fi
+
+    defined="$(grep -oE -- '--[a-zA-Z0-9_-]+[[:space:]]*:' "$f" 2>/dev/null | sed 's/[[:space:]]*:$//' | sort -u)"
+    used="$(grep -oE -- 'var\(--[a-zA-Z0-9_-]+' "$f" 2>/dev/null | sed 's/^var(//' | sort -u)"
+    missing=0
+    for u in $used; do
+      printf '%s\n' "$defined" | grep -qxF -- "$u" || missing=$((missing + 1))
+    done
+    if [ "$missing" -eq 0 ]; then okk "token 引用全部有定义"; else nokk "${missing} 个 token 被引用但没定义（处置：先在 :root 定义，或改回已有 token）"; fi
+
+    echo "自检结果：${passes} 项通过，${problems} 项失败"
+    if [ "$problems" -gt 0 ]; then
+      echo "处置原则：先补齐这 ${problems} 项，再谈「像不像」—— 这 6 项只保证没偷懒，不保证好看。"
+      exit 1
+    fi
     ;;
 
   migrate)

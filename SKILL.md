@@ -203,6 +203,8 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
   `check` 自检（缺字段 / 类型非法 / 流程↔类型映射 / 依据文件不存在 / 台账「依据」列死链 / 孤儿清单 / 坏台账，有问题返回非 0）、
   `migrate [--write]` 扫描存量 `docs/` 引用（台账、任务清单、知识文档），默认只报告、`--write` 原地改成 `notes/`
   （边界正则跳过 `mapit/mapit.media/docs/` 这类外部路径与 http 链接）、
+  `port [端口]` 打印本项目端口段（由目录名确定性推导），或校验某端口：特权段 / 禁用表 / 是否在段内 / 是否被占用、
+  `ui <文件>` 设计稿自检 6 项（占位符 / 提示文字 / 外链 / 占位文案 / 裸色值 / token 未定义），不合格返回非 0、
   `list` 打印台账（`list active` 只看进行中）、
   `verify-msg` 校验提交信息格式（首行 `<类型>(<主题>): 一句话` + 正文任务 ID 行，紧急止血例外）、
   `hook` 打印 commit-msg hook 的安装命令（复制到项目根执行，不直接写 `.git/`）、
@@ -212,7 +214,7 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ### tests/
 
-- `tests/run.sh`：`task.sh` 全命令回归矩阵（86 个断言：正常路径、拒绝路径、check 四类损坏场景、
+- `tests/run.sh`：`task.sh` 全命令回归矩阵（103 个断言：正常路径、拒绝路径、check 四类损坏场景、
   verify-msg 四态、流程↔类型映射三态、notes 单根体检 —— 含 `init` 建 `notes/adr/`、不建 `docs/`、
   旧 `docs` 子命令已移除）。改 `task.sh` 前后各跑一遍；新增行为必须先加用例。
 
@@ -239,4 +241,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.33（2026-10-31） · 变更记录见 `references/99-变更记录.md`
+版本：1.35（2026-11-02） · 变更记录见 `references/99-变更记录.md`
