@@ -59,7 +59,7 @@ fi
 
 say "SKILL.md 版本号与变更记录末行一致"
 skill_ver="$(sed -n 's/^版本：\([0-9.]*\).*/\1/p' "$SELF_DIR/../SKILL.md" | tail -1)"
-log_ver="$(grep -E '^\| [0-9]+\.[0-9]+ \|' "$SELF_DIR/../references/99-变更记录.md" | tail -1 | sed -n 's/^| \([0-9.]*\) |.*/\1/p')"
+log_ver="$(grep -E '^\| [0-9]+\.[0-9]+(\.[0-9]+)? \|' "$SELF_DIR/../references/99-变更记录.md" | tail -1 | sed -n 's/^| \([0-9.]*\) |.*/\1/p')"
 [ -n "$skill_ver" ] && [ "$skill_ver" = "$log_ver" ] && ok || bad "SKILL.md 版本（${skill_ver}）与变更记录末行（${log_ver}）不一致"
 
 say "参照样例路径无失效的 docs/ui-channel-rust.html 引用"
