@@ -134,6 +134,28 @@ if [ "$flow_total" = "$flow_tagged" ] && [ "$flow_total" -gt 0 ]; then ok; else
   bad "有流程缺 > 触发场景：声明（${flow_tagged}/${flow_total}）"
 fi
 
+say "每份流程都有统一「验证证据（收尾必跑）」小节"
+ev_total="$(grep -l '^## 验证证据（收尾必跑）' "$SELF_DIR"/../references/[0-9][0-9]-流程-*.md | wc -l | tr -d ' ')"
+if [ "$flow_total" = "$ev_total" ] && [ "$flow_total" -gt 0 ]; then ok; else
+  bad "有流程缺验证证据小节（${ev_total}/${flow_total}）"
+fi
+
+say "机械门禁行已接入 task.sh 可执行命令（≥20 条）"
+gate_lines="$(grep -rh '^\*\*门禁 \[机械\]\*\*' "$SELF_DIR"/../references/ | grep -c 'task\.sh ' || true)"
+if [ "${gate_lines:-0}" -ge 20 ]; then ok; else
+  bad "接入 task.sh 命令的机械门禁仅 ${gate_lines} 条（期望 ≥20）"
+fi
+
+say "SKILL.md 与 task.sh usage 登记 gate 命令"
+if grep -q 'gate <模式>' "$SELF_DIR/../scripts/task.sh" && grep -q 'gate <模式>' "$SKILL_DOC"; then ok; else
+  bad "SKILL.md 或 task.sh usage 未登记 gate 命令"
+fi
+
+say "12c 设计稿 9 节清单存在且被 12 引用"
+if [ -f "$SELF_DIR/../references/12c-设计稿9节清单.md" ] && grep -q '12c-设计稿9节清单.md' "$SELF_DIR/../references/12-流程-视觉设计与设计系统.md"; then ok; else
+  bad "12c 缺失或 12 正文未指路"
+fi
+
 ## 一、init / new / stage / list
 say "init 建目录与台账"
 expect_ok bash "$TASK" init
@@ -442,6 +464,62 @@ expect_ok bash "$TASK" evidence evuntested.md
 
 say "evidence 文件不存在时报错"
 expect_fail bash "$TASK" evidence 不存在的.md
+
+## 十二、机械门禁检查（gate）
+say "gate cols：干净表格通过"
+printf '# 表\n\n| 项 | 证据 | 结论 |\n|---|---|---|\n| a | command | 通过 |\n| b | log | 通过 |\n' > gcols.md
+expect_ok bash "$TASK" gate cols gcols.md 2,3
+expect_grep "无空单元格" bash "$TASK" gate cols gcols.md 2,3
+
+say "gate cols：空单元格点名行列"
+printf '# 表\n\n| 项 | 证据 | 结论 |\n|---|---|---|\n| a |  | 通过 |\n' > gcolsbad.md
+expect_fail bash "$TASK" gate cols gcolsbad.md 2
+expect_grep "行 5 第 2 列为空" bash "$TASK" gate cols gcolsbad.md 2
+
+say "gate cols：非法列号、无表格与不存在文件被拒"
+expect_fail bash "$TASK" gate cols gcols.md a
+expect_fail bash "$TASK" gate cols gcols.md 9
+expect_fail bash "$TASK" gate cols 不存在.md 1
+
+say "gate grep：默认禁用词命中 0 通过，命中即失败"
+printf '# 稿\n\n冷蓝灰控制台\n' > ggrep.md
+expect_ok bash "$TASK" gate grep ggrep.md '现代|简洁|高级感'
+printf '# 稿\n\n现代简洁\n' > ggrepb.md
+expect_fail bash "$TASK" gate grep ggrepb.md '现代|简洁|高级感'
+expect_grep "命中 1 次" bash "$TASK" gate grep ggrepb.md '现代|简洁|高级感'
+
+say "gate grep：--min / --max 区间与非法参数"
+expect_ok bash "$TASK" gate grep ggrepb.md '现代|简洁' --min 1 --max 1
+expect_ok bash "$TASK" gate grep ggrepb.md '现代|简洁' --min 1
+expect_fail bash "$TASK" gate grep ggrepb.md '现代|简洁' --min 2
+expect_fail bash "$TASK" gate grep ggrepb.md '现代|简洁' --max 0
+expect_fail bash "$TASK" gate grep ggrep.md '冷蓝灰' --min abc
+expect_fail bash "$TASK" gate grep ggrep.md '冷蓝灰' --bogus
+
+say "gate enum：合法枚举通过，越界值失败"
+printf '# 表\n\n| 假设 | 结论 |\n|---|---|\n| a | 成立 |\n| b | 不成立 |\n' > genum.md
+expect_ok bash "$TASK" gate enum genum.md 2 '成立|不成立|还不够数据'
+printf '# 表\n\n| 假设 | 结论 |\n|---|---|\n| a | 成立 |\n| b | 也许 |\n' > genumbad.md
+expect_fail bash "$TASK" gate enum genumbad.md 2 '成立|不成立|还不够数据'
+expect_grep "不在枚举" bash "$TASK" gate enum genumbad.md 2 '成立|不成立|还不够数据'
+
+say "gate paths：相对文件存在通过，死链点名，宿主示例路径跳过"
+printf '# 索引\n\nsee `ggrep.md` and `~/.claude/skills/` and `tasks/`\n' > gpaths.md
+expect_ok bash "$TASK" gate paths gpaths.md
+printf '# 索引\n\nsee `幽灵文件.md`\n' > gpathsbad.md
+expect_fail bash "$TASK" gate paths gpathsbad.md
+expect_grep "死链：幽灵文件.md" bash "$TASK" gate paths gpathsbad.md
+
+say "gate diff：git 仓库内按上限拦截"
+mkdir -p gdiff
+(cd gdiff && git init -q && printf 'a\n' > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm init)
+expect_ok sh -c "cd gdiff && bash '$TASK' gate diff 0"
+printf '1\n' > gdiff/b.txt; printf '2\n' > gdiff/c.txt
+expect_fail sh -c "cd gdiff && bash '$TASK' gate diff 1"
+expect_grep "改动文件数 2 > 上限 1" sh -c "cd gdiff && bash '$TASK' gate diff 1"
+expect_ok sh -c "cd gdiff && bash '$TASK' gate diff 2"
+expect_fail bash "$TASK" gate diff abc
+expect_fail bash "$TASK" gate unknown ggrep.md
 
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1

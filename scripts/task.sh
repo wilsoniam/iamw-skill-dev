@@ -35,6 +35,12 @@ usage() {
   task.sh notes                               # notes/ 体检：未登记 INDEX 的文件、类型分布、子目录建议
   task.sh preflight                           # 开工检查：项目根/端口段/notes 忽略/台账/全局约定/工具链
   task.sh evidence <产出文件>                  # 证据自检：可复现命令/证据段/估计词/归因依据
+  task.sh gate <模式> [参数]                   # 机械门禁检查：cols/grep/enum/paths/diff
+       gate cols  <文件> <列号,...>            # Markdown 表格指定列无空单元格（1 起）
+       gate grep  <文件> <正则> [--min N] [--max N]  # 命中次数区间（默认 0~0，用于禁用词）
+       gate enum  <文件> <列号> <值1|值2|...>   # 表格指定列取值限于枚举
+       gate paths <文件>                       # 反引号相对路径无死链
+       gate diff  <上限文件数>                  # 工作区改动文件数 ≤ 上限
 类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
 示例：
   task.sh init
@@ -44,6 +50,8 @@ usage() {
   task.sh done 任务 首屏
   task.sh done 任务 首屏 "有残留项"
   task.sh list active
+  task.sh gate cols notes/诊断-首屏.md 2,3
+  task.sh gate grep notes/设计规范-x.md '现代|简洁' --max 0
   git commit --file=<(echo "fix(签名): 回滚旧版本时跳过校验"; echo; echo "任务：T-20261029-签名") # 之后可 verify-msg 校验
 EOF
 }
@@ -670,6 +678,144 @@ case "$cmd" in
     fi
     [ "$fail" -eq 0 ] || exit 1
     echo "证据自检通过：$src"
+    ;;
+
+  gate)
+    mode="${1:-}"
+    [ -n "$mode" ] || { usage; exit 1; }
+    shift
+    case "$mode" in
+      cols)
+        f="${1:-}"; cols="${2:-}"
+        [ -n "$f" ] && [ -f "$f" ] && [ -n "$cols" ] || die "用法：task.sh gate cols <文件> <列号,...>"
+        seen=0
+        oldifs="$IFS"; IFS=,
+        for c in $cols; do
+          case "$c" in
+            ''|*[!0-9]*) IFS="$oldifs"; die "列号必须是数字，逗号分隔：${cols}" ;;
+          esac
+        done
+        IFS="$oldifs"
+        err="$(awk -F'|' -v cols="$cols" '
+          BEGIN { n=split(cols, a, ","); }
+          /^\|/ {
+            line=$0; gsub(/[ \t|:-]/, "", line)
+            if (line == "") next
+            if (!seen) { seen=1; next }
+            rows++
+            for (i=1; i<=n; i++) {
+              v=$(a[i]+1); gsub(/^[ \t]+|[ \t]+$/, "", v)
+              if (v == "") { printf "  行 %d 第 %d 列为空\n", NR, a[i]; bad++ }
+            }
+          }
+          END { printf "ROWS=%d BAD=%d\n", rows+0, bad+0 }
+        ' "$f")"
+        summary="$(printf '%s\n' "$err" | tail -1)"
+        rows="${summary#ROWS=}"; rows="${rows%% *}"
+        bad="${summary##*BAD=}"
+        printf '%s\n' "$err" | sed '$d'
+        if [ "$bad" -gt 0 ] || [ "${rows:-0}" -eq 0 ]; then
+          echo "FAIL 表格列非空：${rows} 行中 ${bad} 处空单元格（处置：补齐表格列，空格不算内容）" >&2
+          exit 1
+        fi
+        echo "OK 表格 ${rows} 行，列 ${cols} 无空单元格"
+        ;;
+
+      grep)
+        f="${1:-}"; pat="${2:-}"; min=0; max=0; has_min=0; has_max=0
+        [ -n "$f" ] && [ -f "$f" ] && [ -n "$pat" ] || die "用法：task.sh gate grep <文件> <正则> [--min N] [--max N]"
+        shift 2 || true
+        while [ $# -gt 0 ]; do
+          case "$1" in
+            --min) min="${2:-}"; has_min=1; shift 2 ;;
+            --max) max="${2:-}"; has_max=1; shift 2 ;;
+            *) die "gate grep 未知参数：${1}" ;;
+          esac
+        done
+        case "$min" in ''|*[!0-9]*) die "gate grep --min 必须是非负整数：${min}" ;; esac
+        case "$max" in ''|*[!0-9]*) die "gate grep --max 必须是非负整数：${max}" ;; esac
+        n="$(grep -cE "$pat" "$f" 2>/dev/null || true)"
+        n="${n:-0}"
+        max_active=1
+        if [ "$has_min" -eq 1 ] && [ "$has_max" -eq 0 ]; then max_active=0; fi
+        max_txt="不限"
+        [ "$max_active" -eq 1 ] && max_txt="${max}"
+        if [ "$n" -lt "$min" ] || { [ "$max_active" -eq 1 ] && [ "$n" -gt "$max" ]; }; then
+          echo "FAIL 命中 ${n} 次，不在要求范围（min=${min}，max=${max_txt}）：${pat}（处置：按门禁补齐必备项或删掉禁用内容）" >&2
+          exit 1
+        fi
+        echo "OK 命中 ${n} 次，符合范围（min=${min}，max=${max_txt}）：${pat}"
+        ;;
+
+      enum)
+        f="${1:-}"; c="${2:-}"; vals="${3:-}"
+        [ -n "$f" ] && [ -f "$f" ] && [ -n "$c" ] && [ -n "$vals" ] || die "用法：task.sh gate enum <文件> <列号> <值1|值2|...>"
+        case "$c" in ''|*[!0-9]*) die "列号必须是数字：${c}" ;; esac
+        col=$((10#$c + 1))
+        err="$(awk -F'|' -v c="$col" -v allowed="$vals" '
+          BEGIN { n=split(allowed, a, "|"); }
+          /^\|/ {
+            line=$0; gsub(/[ \t|:-]/, "", line)
+            if (line == "") next
+            if (!seen) { seen=1; next }
+            rows++
+            v=$c; gsub(/^[ \t]+|[ \t]+$/, "", v)
+            ok=0
+            for (i=1; i<=n; i++) if (v == a[i]) ok=1
+            if (!ok) { printf "  行 %d 第 %d 列取值「%s」不在枚举 %s\n", NR, c-1, v, allowed; bad++ }
+          }
+          END { printf "ROWS=%d BAD=%d\n", rows+0, bad+0 }
+        ' "$f")"
+        summary="$(printf '%s\n' "$err" | tail -1)"
+        rows="${summary#ROWS=}"; rows="${rows%% *}"
+        bad="${summary##*BAD=}"
+        printf '%s\n' "$err" | sed '$d'
+        if [ "$bad" -gt 0 ] || [ "${rows:-0}" -eq 0 ]; then
+          echo "FAIL 枚举列：${rows} 行中 ${bad} 处越界或空值（处置：限于 ${vals}）" >&2
+          exit 1
+        fi
+        echo "OK 表格 ${rows} 行，列 ${c} 取值均属于 ${vals}"
+        ;;
+
+      paths)
+        f="${1:-}"
+        [ -n "$f" ] && [ -f "$f" ] || die "用法：task.sh gate paths <文件>"
+        bad=0; total=0
+        while IFS= read -r p; do
+          case "$p" in
+            ''|*' '*|*'<'*|'{'*|'http'*|'*'|*'('*|'~'*|'/'*|'$'*|*'~'*) continue ;;
+            *.*) ;;   # 只校验带扩展名的相对文件路径；目录名、编号简写、宿主示例路径不算
+            *) continue ;;
+          esac
+          total=$((total + 1))
+          if [ ! -e "$PWD/$p" ] && [ ! -e "$p" ]; then
+            echo "  死链：${p}"
+            bad=$((bad + 1))
+          fi
+        done < <(grep -oE '`[^`]+`' "$f" 2>/dev/null | tr -d '`' | sort -u || true)
+        if [ "$bad" -gt 0 ]; then
+          echo "FAIL 路径死链 ${bad} / ${total}（处置：补文件或修正反引号路径；<占位符> 不算）" >&2
+          exit 1
+        fi
+        echo "OK 带扩展名的相对路径 ${total} 条，死链 0"
+        ;;
+
+      diff)
+        cap="${1:-}"
+        case "$cap" in ''|*[!0-9]*) die "用法：task.sh gate diff <上限文件数>" ;; esac
+        git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "gate diff 必须在 git 仓库内执行"
+        files="$({ git diff --name-only HEAD; git diff --cached --name-only; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u | sed '/^$/d')"
+        n=0
+        [ -n "$files" ] && n="$(printf '%s\n' "$files" | wc -l | tr -d ' ')"
+        if [ "$n" -gt "$cap" ]; then
+          echo "FAIL 改动文件数 ${n} > 上限 ${cap}（处置：拆小批次，只保留本任务必需文件）" >&2
+          exit 1
+        fi
+        echo "OK 改动文件数 ${n} ≤ 上限 ${cap}"
+        ;;
+
+      *) usage; exit 1 ;;
+    esac
     ;;
 
   hook)

@@ -125,6 +125,18 @@ SLO：{{阶段1 输出}}
 | 3 聚合告警 | 聚合命令 + 告警规则 → `notes/SLO-<主题>.md` + `scripts/` | 能推演触发 |
 | 4 验证 | 脚本入仓 + 验证记录 | 完整链路走通一次 |
 
+## 验证证据（收尾必跑）
+
+主产出 `notes/SLO-<主题>.md` 落盘后跑下表命令，把实测输出贴进产出的「验证：」段；没跑的写「未测 + 怎么测」，不许写估计值。
+其余门禁按各阶段带 `[机械]` 标签的门禁行逐条核对，命令参数按实际产出文件替换。
+
+| 检查项 | 可执行命令 |
+|---|---|
+| 证据自检 | `bash <skill-dir>/scripts/task.sh evidence notes/SLO-<主题>.md` |
+| SLI「数据来源」列非空 | `bash <skill-dir>/scripts/task.sh gate cols notes/SLO-<主题>.md 3` |
+| 聚合口径含 p95 | `bash <skill-dir>/scripts/task.sh gate grep notes/SLO-<主题>.md 'p95' --min 1` |
+
+
 ## 最容易失效的三条
 
 1. **只记总耗时** —— 时间线断成一段，后面所有诊断都只能靠猜。
