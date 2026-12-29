@@ -62,6 +62,23 @@ skill_ver="$(sed -n 's/^版本：\([0-9.]*\).*/\1/p' "$SELF_DIR/../SKILL.md" | t
 log_ver="$(grep -E '^\| [0-9]+\.[0-9]+(\.[0-9]+)? \|' "$SELF_DIR/../references/99-变更记录.md" | tail -1 | sed -n 's/^| \([0-9.]*\) |.*/\1/p')"
 [ -n "$skill_ver" ] && [ "$skill_ver" = "$log_ver" ] && ok || bad "SKILL.md 版本（${skill_ver}）与变更记录末行（${log_ver}）不一致"
 
+say "SKILL.md frontmatter 符合 Agent Skills 规范且不绑定宿主"
+if grep -q '^name: dev-flow$' "$SELF_DIR/../SKILL.md" && grep -q '^description: ' "$SELF_DIR/../SKILL.md" && grep -q '<skill-dir>' "$SELF_DIR/../SKILL.md"; then ok; else
+  bad "SKILL.md 缺 name/description/<skill-dir> 宿主无关路径约定"
+fi
+
+say "AGENTS.md 存在且指向唯一入口 SKILL.md"
+if [ -f "$SELF_DIR/../AGENTS.md" ] && grep -q 'SKILL.md' "$SELF_DIR/../AGENTS.md"; then ok; else
+  bad "缺 AGENTS.md 或未指向 SKILL.md（多 IDE 发现入口）"
+fi
+
+say "文档与脚本不把命令绑定到 CodeBuddy 宿主路径"
+if LC_ALL=C grep -rnE '(bash|exec bash) (~|\$HOME)/\.codebuddy/skills/dev-flow' "$SELF_DIR/.." --exclude-dir=.git --exclude='99-变更记录.md' --exclude='run.sh' 2>/dev/null; then
+  bad "上面这些命令仍绑定 CodeBuddy 路径，改用 <skill-dir> 或 SELF_DIR"
+else
+  ok
+fi
+
 say "约定层登记浏览器自动化无干扰模式"
 if grep -q '^| 浏览器自动化 |.*无干扰模式' "$SELF_DIR/../references/00-全局约定与开工检查.md"; then ok; else
   bad "约定层缺「浏览器自动化 / 无干扰模式」行（全局记忆已确认，须同步注入项目上下文）"
@@ -236,6 +253,7 @@ expect_grep "跳过任务 ID 校验" sh -c "cd noledger && bash '$TASK' verify-m
 say "hook 打印安装命令"
 expect_grep "commit-msg" bash "$TASK" hook
 expect_grep "verify-msg" bash "$TASK" hook
+expect_grep "$(cd "$(dirname "$TASK")" && pwd)/task.sh" bash "$TASK" hook
 
 ## 七、notes 体检（唯一知识根）
 say "notes 体检点名未登记文件"

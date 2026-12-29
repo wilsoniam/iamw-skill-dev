@@ -673,19 +673,19 @@ case "$cmd" in
     ;;
 
   hook)
-    cat <<'EOF'
+    cat <<EOF
 把下面整段复制到项目根的终端执行，即可安装 commit-msg hook（校验提交信息格式）：
 
 cat > .git/hooks/commit-msg <<'HOOK'
 #!/bin/sh
 # dev-flow 提交信息校验；格式规范见 skill 的 references/00-提交与版本规范.md
-exec bash "$HOME/.codebuddy/skills/dev-flow/scripts/task.sh" verify-msg "$1"
+exec bash "$SELF_DIR/task.sh" verify-msg "\$1"
 HOOK
 chmod +x .git/hooks/commit-msg
 echo "已安装 .git/hooks/commit-msg"
 
 卸载：rm .git/hooks/commit-msg
-说明：hook 在本机生效，不进版本库；团队统一安装请把这段写进项目 README 或 task.sh hook 的输出由 CI 执行。
+说明：hook 在本机生效，不进版本库；脚本路径按当前 skill 安装目录自动解析，与 IDE 宿主无关。
 EOF
     ;;
 

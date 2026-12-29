@@ -14,8 +14,17 @@ description: 报线上异常、说系统慢、要重构、要修 bug、审 PR、
 **v2.0 四层结构**：约定层（`00-全局约定与开工检查.md`，把全局记忆注入项目上下文）→ 纪律层（`00-纪律.md`）→ 上下文层（`01-上下文模板.md`）→ 流程层（`02`~`16`）。
 两条新主线：**开工前 `preflight`**（项目根/端口/notes 忽略/台账/全局约定/工具链）与**收尾 `evidence`**（验证命令/证据段/估计词/归因依据）；新项目第一天默认落安全清单与回滚演练。
 
-安装位置：`~/.codebuddy/skills/dev-flow/`（用户级，所有项目可用）。
-脚本也在这份目录下，**不在项目里**；命令里统一写 `~/.codebuddy/skills/dev-flow/scripts/task.sh`，
+本 skill 遵循标准 Agent Skills 规范（目录 + `SKILL.md` + `references/` + `scripts/` + `assets/`），
+遵循该规范的 IDE / AI 编码助手均可直接安装调用，不绑定特定宿主。
+
+`<skill-dir>` 表示本 skill 的实际安装目录，随宿主而异：CodeBuddy `~/.codebuddy/skills/dev-flow`、
+Claude Code `~/.claude/skills/dev-flow`、Cursor `~/.cursor/skills/dev-flow`、
+Codex `~/.codex/skills/dev-flow`、Gemini CLI `~/.gemini/skills/dev-flow`、
+Windsurf `~/.codeium/windsurf/skills/dev-flow`、通用共享 `~/.agents/skills/dev-flow`；
+项目级安装则在对应工具的项目根隐藏目录下。定位命令：
+`SKILL_DIR="$(ls -d ~/.{codebuddy,claude,cursor,codex,gemini,agents}/skills/dev-flow 2>/dev/null | head -1)"`。
+
+脚本在 `<skill-dir>/scripts/task.sh`，**不在项目里**；下文命令统一写 `<skill-dir>/scripts/task.sh`，
 但执行时当前目录必须是**项目根**（脚本用 `$PWD` 定位 `tasks/`）。
 
 ## 硬规则（不可协商）
@@ -31,10 +40,10 @@ description: 报线上异常、说系统慢、要重构、要修 bug、审 PR、
 
 先看现场再看需求，别从零问一遍：
 
-1. `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh preflight` —— 开工检查（项目根/端口段/notes 忽略/台账/全局约定/工具链），
-   再 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh list active` —— 只看台账里「进行中」有哪几条
+1. `bash <skill-dir>/scripts/task.sh preflight` —— 开工检查（项目根/端口段/notes 忽略/台账/全局约定/工具链），
+   再 `bash <skill-dir>/scripts/task.sh list active` —— 只看台账里「进行中」有哪几条
    （全量看 `task.sh list`，不带参数）。
-2. `[ -d tasks ] && bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check` —— 查台账与文件是否一致；
+2. `[ -d tasks ] && bash <skill-dir>/scripts/task.sh check` —— 查台账与文件是否一致；
    有问题先按报错里的「处置」清理（先说清要动哪些文件，再 done / drop / 改文件头），别带病推进。
 3. 读那条任务的文件头：「流程 / 当前阶段 / 上次停在 / 依据」四行。
 4. 从「当前阶段」继续，先回答「上次在等什么确认」，再往下推。
@@ -99,7 +108,7 @@ L1 中途影响面超出判据，立刻停下升 L2。
 
 1. 读 `references/00-纪律.md`，确认约束；纪律优先于用户当次的要求。
 2. 读对应主题的流程文件，按它的阶段顺序推进，不跳阶段。
-3. 目录还没建就跑一次 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh init`（建 `tasks/INDEX.md`、`tasks/done/`、`notes/`、`notes/adr/`、`scripts/`；
+3. 目录还没建就跑一次 `bash <skill-dir>/scripts/task.sh init`（建 `tasks/INDEX.md`、`tasks/done/`、`notes/`、`notes/adr/`、`scripts/`；
    加 `--gitignore` 顺手把 `notes/` 写进 `.gitignore`）。
    知识根固定 `notes/`（整目录 `.gitignore`），没有第二个根，也不需要 `DOCS_DIR`（见 `00-总览` 第二节）。
 4. 项目没有 `notes/AI-上下文-<项目>.md` 时，用 `references/01-上下文模板.md` 产出它，
@@ -118,19 +127,19 @@ L1 中途影响面超出判据，立刻停下升 L2。
 | 16 代码审查 | 不建 | 产出在 `notes/审查-<主题>.md`；阻断项要跟进时走 15 建修复清单 |
 
 ```
-bash ~/.codebuddy/skills/dev-flow/scripts/task.sh new 任务 首屏 --flow "04 性能治理 / 阶段 3" --ref notes/诊断-首屏.md
+bash <skill-dir>/scripts/task.sh new 任务 首屏 --flow "04 性能治理 / 阶段 3" --ref notes/诊断-首屏.md
 ```
 
 类型不在表里、也套不进这六种的，先回来改表 —— 别自创类型，台账会乱。
 这张映射表同时硬编码在 `scripts/task.sh` 的 `check` 里（流程↔类型不匹配会报错）；
-改表必须同步脚本，并跑 `bash ~/.codebuddy/skills/dev-flow/tests/run.sh` 回归。
+改表必须同步脚本，并跑 `bash <skill-dir>/tests/run.sh` 回归。
 
 ## 阶段推进
 
 每完成一个阶段、拿到用户确认后，先更新任务再往下走：
 
 ```
-bash ~/.codebuddy/skills/dev-flow/scripts/task.sh stage 任务 首屏 4 "等你确认基线"
+bash <skill-dir>/scripts/task.sh stage 任务 首屏 4 "等你确认基线"
 ```
 
 它会把文件头「流程 / 当前阶段 / 上次停在」和台账的「流程/阶段」列一起改掉。
@@ -139,7 +148,7 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh stage 任务 首屏 4 "等你�
 走不下去就作废，不要删文件：
 
 ```
-bash ~/.codebuddy/skills/dev-flow/scripts/task.sh drop 任务 首屏 "尖峰验证无收益，结论进 ADR"
+bash <skill-dir>/scripts/task.sh drop 任务 首屏 "尖峰验证无收益，结论进 ADR"
 ```
 
 作废同样归档进 `tasks/done/`，状态写「作废（原因）」，台账改「作废」。
@@ -150,18 +159,18 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh drop 任务 首屏 "尖峰验�
 2. 跑自检，不通过就先修，别往下走：
 
 ```
-bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
+bash <skill-dir>/scripts/task.sh check
 ```
 
    它检查：文件头七项字段是否齐（任务 ID / 流程 / 状态 / 当前阶段 / 上次停在 / 依据 / 起）、
    任务 ID 格式、类型是否合法、依据文件是否存在、
    `tasks/` 下有没有未登记的孤儿清单、台账有没有指向不存在的文件。手写清单同样要过这一关。
    产出文档再跑一次 `task.sh evidence <文件>`：验证命令、证据段、无估计词、归因有依据。
-3. `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh done <类型> <主题>` 归档并更新台账；
+3. `bash <skill-dir>/scripts/task.sh done <类型> <主题>` 归档并更新台账；
    有残留项就带后缀：`done <类型> <主题> "有残留项"`（状态变「已完成（有残留项）」，紧急补记同理）；
    走不下去用 `drop`。
 4. 提交与分支按 `references/00-提交与版本规范.md`（类型 + 主题 + 任务 ID；分支、标签、撤销与
-   AI 操作 git 的红线也在那份），格式拿不准先跑 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh verify-msg` 校验。
+   AI 操作 git 的红线也在那份），格式拿不准先跑 `bash <skill-dir>/scripts/task.sh verify-msg` 校验。
 5. 报告要写清：做成了什么、什么没测、什么被推翻、下一步是什么。
 
 最容易退化的三条见 `references/00-纪律.md` 第五节 —— 不在这里重复抄，
@@ -251,4 +260,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：2.1.1（2026-12-29） · 变更记录见 `references/99-变更记录.md`
+版本：2.2.0（2026-12-29） · 变更记录见 `references/99-变更记录.md`
