@@ -556,10 +556,13 @@ case "$cmd" in
         unlisted=$((unlisted + 1))
       fi
       tb="$(basename "$rel" .md)"
-      case "$tb" in
+      case "$rel" in
+        notes/*/*) ;;   # 子目录（如 adr/）：目录名即类型，不按文件名前缀判
+        *) case "$tb" in
         AI-*|诊断-*|SLO-*|规约-*|测试策略|治理-*|体验-*|代码地图|立项-*|复盘-*|bug-*|审查-*|部署-*|设计规范-*|设计-*|ui-*) ;;
         *) echo "    ! 类型未登记 [${tb}]（先登记进 00-总览第二节，或改成已登记的类型）"
            badtype=$((badtype + 1)) ;;
+      esac ;;
       esac
     done
 

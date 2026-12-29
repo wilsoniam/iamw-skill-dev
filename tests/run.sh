@@ -57,6 +57,52 @@ else
   ok
 fi
 
+say "SKILL.md 版本号与变更记录末行一致"
+skill_ver="$(sed -n 's/^版本：\([0-9.]*\).*/\1/p' "$SELF_DIR/../SKILL.md" | tail -1)"
+log_ver="$(grep -E '^\| [0-9]+\.[0-9]+ \|' "$SELF_DIR/../references/99-变更记录.md" | tail -1 | sed -n 's/^| \([0-9.]*\) |.*/\1/p')"
+[ -n "$skill_ver" ] && [ "$skill_ver" = "$log_ver" ] && ok || bad "SKILL.md 版本（${skill_ver}）与变更记录末行（${log_ver}）不一致"
+
+say "参照样例路径无失效的 docs/ui-channel-rust.html 引用"
+if LC_ALL=C grep -rn 'mapit/mapit.media/docs/ui-channel-rust.html' "$SELF_DIR/.." --exclude-dir=.git --exclude='99-变更记录.md' --exclude='run.sh' 2>/dev/null; then
+  bad "上面这些行仍指向已迁入 notes/ 的旧样例路径"
+else
+  ok
+fi
+
+## 零之二、触发链静态检查（路由表 ↔ 流程文件 ↔ description）
+SKILL_DOC="$SELF_DIR/../SKILL.md"
+OVERVIEW_DOC="$SELF_DIR/../references/00-总览与命名规范.md"
+
+say "路由表覆盖全部流程文件，且无死链"
+routed="$(sed -n '/^| 用户的现象/,/^$/p' "$SKILL_DOC" | sed -n 's/.*references\/\([0-9][0-9]-流程-[^`]*\.md\).*/\1/p' | sort)"
+actual="$(cd "$SELF_DIR/../references" && ls [0-9][0-9]-流程-*.md | sort)"
+if [ -n "$routed" ] && [ "${routed}" = "${actual}" ]; then ok; else
+  bad "路由表与流程文件不一致：routed=$(printf '%s' "${routed}" | tr '\n' ' ') / actual=$(printf '%s' "${actual}" | tr '\n' ' ')"
+fi
+
+say "description 主题名与总览流程清单一致"
+desc_names="$(sed -n 's/^description: [^（]*（\([^）]*\)）.*/\1/p' "$SKILL_DOC" | tr '、' '\n' | sort)"
+overview_names="$(sed -n 's/^| [0-9][0-9] | \[\([^]]*\)\]([0-9][0-9]-流程-.*/\1/p' "$OVERVIEW_DOC" | sort)"
+if [ -n "$desc_names" ] && [ "${desc_names}" = "${overview_names}" ]; then ok; else
+  bad "description 主题名与总览不一致：desc=$(printf '%s' "${desc_names}" | tr '\n' ' ') / overview=$(printf '%s' "${overview_names}" | tr '\n' ' ')"
+fi
+
+say "description 含高频触发原话与不适用边界"
+desc_line="$(sed -n 's/^description: //p' "$SKILL_DOC")"
+for phrase in 报线上异常 说系统慢 要重构 要修\ bug 代码审查 整理一下文档 检查台账 不适用于; do
+  case "$desc_line" in
+    *"$phrase"*) ok ;;
+    *) bad "description 缺触发词或边界「${phrase}」" ;;
+  esac
+done
+
+say "每份流程都写了「> 触发场景：」"
+flow_total="$(ls "$SELF_DIR"/../references/[0-9][0-9]-流程-*.md | wc -l | tr -d ' ')"
+flow_tagged="$(grep -l '^> 触发场景：' "$SELF_DIR"/../references/[0-9][0-9]-流程-*.md | wc -l | tr -d ' ')"
+if [ "$flow_total" = "$flow_tagged" ] && [ "$flow_total" -gt 0 ]; then ok; else
+  bad "有流程缺 > 触发场景：声明（${flow_tagged}/${flow_total}）"
+fi
+
 ## 一、init / new / stage / list
 say "init 建目录与台账"
 expect_ok bash "$TASK" init
