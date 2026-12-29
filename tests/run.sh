@@ -57,6 +57,15 @@ else
   ok
 fi
 
+say "门禁分布与总览登记数字一致"
+real_m="$(grep -rho '\*\*门禁 \[机械\]\*\*' "$SELF_DIR/../references/" | wc -l | tr -d ' ')"
+real_s="$(grep -rho '\*\*门禁 \[抽样\]\*\*' "$SELF_DIR/../references/" | wc -l | tr -d ' ')"
+real_h="$(grep -rho '\*\*门禁 \[人工\]\*\*' "$SELF_DIR/../references/" | wc -l | tr -d ' ')"
+book_m="$(sed -n 's/.*机械 \([0-9][0-9]*\) \/ 抽样 \([0-9][0-9]*\) \/ 人工 \([0-9][0-9]*\).*/\1/p' "$SELF_DIR/../references/00-总览与命名规范.md" | tail -1)"
+book_s="$(sed -n 's/.*机械 \([0-9][0-9]*\) \/ 抽样 \([0-9][0-9]*\) \/ 人工 \([0-9][0-9]*\).*/\2/p' "$SELF_DIR/../references/00-总览与命名规范.md" | tail -1)"
+book_h="$(sed -n 's/.*机械 \([0-9][0-9]*\) \/ 抽样 \([0-9][0-9]*\) \/ 人工 \([0-9][0-9]*\).*/\3/p' "$SELF_DIR/../references/00-总览与命名规范.md" | tail -1)"
+[ "$real_m/$real_s/$real_h" = "$book_m/$book_s/$book_h" ] && ok || bad "门禁分布实测 $real_m/$real_s/$real_h 与总览登记 $book_m/$book_s/$book_h 不一致"
+
 say "SKILL.md 版本号与变更记录末行一致"
 skill_ver="$(sed -n 's/^版本：\([0-9.]*\).*/\1/p' "$SELF_DIR/../SKILL.md" | tail -1)"
 log_ver="$(grep -E '^\| [0-9]+\.[0-9]+(\.[0-9]+)? \|' "$SELF_DIR/../references/99-变更记录.md" | tail -1 | sed -n 's/^| \([0-9.]*\) |.*/\1/p')"
