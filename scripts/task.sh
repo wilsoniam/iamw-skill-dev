@@ -33,6 +33,8 @@ usage() {
   task.sh verify-msg [提交信息文件|-]        # 校验提交信息格式；省略或 - 读 stdin
   task.sh hook                               # 打印 commit-msg hook 的安装命令（自己复制执行）
   task.sh notes                               # notes/ 体检：未登记 INDEX 的文件、类型分布、子目录建议
+  task.sh preflight                           # 开工检查：项目根/端口段/notes 忽略/台账/全局约定/工具链
+  task.sh evidence <产出文件>                  # 证据自检：可复现命令/证据段/估计词/归因依据
 类型：需求 | 任务 | 改动 | 迁移 | 整改 | 修复（流程→类型映射见 SKILL.md）
 示例：
   task.sh init
@@ -594,6 +596,80 @@ case "$cmd" in
       echo "NOTES_STRICT=1：存在未登记 / 无日期 / 类型未登记的文件，按失败退出（CI 用这个模式）。"
       exit 1
     fi
+    ;;
+
+  preflight)
+    fail=0
+    echo "== 项目根 =="
+    echo "  目录：$PWD"
+    bash "$SELF_DIR/task.sh" port | sed -n '1,2p' | sed 's/^/  /'
+    if [ ! -d notes ]; then
+      echo "  [提示] 尚无 notes/，开工前跑 task.sh init --gitignore"
+    else
+      if [ -f .gitignore ] && grep -qE '^/?notes/?$' .gitignore; then
+        echo "  [OK] notes/ 已被 .gitignore 忽略"
+      else
+        echo "  [失败] notes/ 存在但 .gitignore 未忽略 notes/（会泄露系统弱点说明书）"
+        fail=1
+      fi
+      ctx="$(ls notes/AI-上下文-*.md 2>/dev/null | head -1 || true)"
+      if [ -z "$ctx" ]; then
+        echo "  [提示] 缺 notes/AI-上下文-<项目>.md，按 01-上下文模板.md 补建"
+      elif grep -q '全局约定适用项' "$ctx"; then
+        echo "  [OK] 上下文已登记全局约定适用项：$ctx"
+      else
+        echo "  [失败] 上下文缺「全局约定适用项」字段：$ctx"
+        fail=1
+      fi
+    fi
+    if [ -f "$index" ]; then
+      echo "== 台账 =="
+      if bash "$SELF_DIR/task.sh" check; then
+        echo "  [OK] 台账自检通过"
+      else
+        echo "  [失败] 台账自检未通过，先按处置清理"
+        fail=1
+      fi
+    fi
+    echo "== 工具链 =="
+    for c in rustc cargo swift node python3; do
+      if command -v "$c" >/dev/null 2>&1; then
+        printf '  %-8s %s\n' "$c" "$("$c" --version 2>&1 | head -1)"
+      else
+        printf '  %-8s 未安装（写进上下文已知环境事实，不许假设存在）\n' "$c"
+      fi
+    done
+    echo "== 全局约定 =="
+    echo "  开工前读取全局记忆中已确认的约定（语言/UI/安全/事实口径/git），写进 notes/AI-上下文-<项目>.md"
+    [ "$fail" -eq 0 ] || exit 1
+    ;;
+
+  evidence)
+    src="${1:-}"
+    [ -n "$src" ] && [ -f "$src" ] || die "用法：task.sh evidence <产出文件>"
+    fail=0
+    if grep -qE '(bash|cargo|npm|curl|git|python3|swiftc|adb|ssh)\b' "$src" || grep -q '未测' "$src"; then
+      echo "  [OK] 含可复现命令或「未测」口径"
+    else
+      echo "  [失败] 缺可复现验证命令（bash/cargo/npm/curl/git/python3 等），且未标「未测 + 怎么测」"
+      fail=1
+    fi
+    if grep -qE '(验证[:：]|实测[:：]|^## 验收)' "$src"; then
+      echo "  [OK] 含验证/实测证据段"
+    else
+      echo "  [失败] 缺「验证：」「实测：」或「## 验收」证据段"
+      fail=1
+    fi
+    if LC_ALL=C grep -nE '(大约|估计|大概|应该)' "$src" | grep -v '未测'; then
+      echo "  [失败] 出现无口径估计词（大约/估计/大概/应该），未同行标「未测」"
+      fail=1
+    fi
+    if grep -qE '(解决|提升|修复|通过)' "$src" && ! grep -qE '(bash|cargo|npm|curl|git|python3|swiftc|adb|ssh)\b|验证[:：]|实测[:：]' "$src"; then
+      echo "  [失败] 出现归因词但无命令/实测依据"
+      fail=1
+    fi
+    [ "$fail" -eq 0 ] || exit 1
+    echo "证据自检通过：$src"
     ;;
 
   hook)

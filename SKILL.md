@@ -11,6 +11,9 @@ description: 报线上异常、说系统慢、要重构、要修 bug、审 PR、
 每阶段必须交出仓库内文件、停下等确认，最后按门禁表逐条核对。
 本 skill 只提供模板与纪律，**不把模板拷进项目**；项目里只落产出（`notes/` 与 `tasks/`）。
 
+**v2.0 四层结构**：约定层（`00-全局约定与开工检查.md`，把全局记忆注入项目上下文）→ 纪律层（`00-纪律.md`）→ 上下文层（`01-上下文模板.md`）→ 流程层（`02`~`16`）。
+两条新主线：**开工前 `preflight`**（项目根/端口/notes 忽略/台账/全局约定/工具链）与**收尾 `evidence`**（验证命令/证据段/估计词/归因依据）；新项目第一天默认落安全清单与回滚演练。
+
 安装位置：`~/.codebuddy/skills/dev-flow/`（用户级，所有项目可用）。
 脚本也在这份目录下，**不在项目里**；命令里统一写 `~/.codebuddy/skills/dev-flow/scripts/task.sh`，
 但执行时当前目录必须是**项目根**（脚本用 `$PWD` 定位 `tasks/`）。
@@ -28,7 +31,8 @@ description: 报线上异常、说系统慢、要重构、要修 bug、审 PR、
 
 先看现场再看需求，别从零问一遍：
 
-1. `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh list active` —— 只看台账里「进行中」有哪几条
+1. `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh preflight` —— 开工检查（项目根/端口段/notes 忽略/台账/全局约定/工具链），
+   再 `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh list active` —— 只看台账里「进行中」有哪几条
    （全量看 `task.sh list`，不带参数）。
 2. `[ -d tasks ] && bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check` —— 查台账与文件是否一致；
    有问题先按报错里的「处置」清理（先说清要动哪些文件，再 done / drop / 改文件头），别带病推进。
@@ -152,6 +156,7 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
    它检查：文件头七项字段是否齐（任务 ID / 流程 / 状态 / 当前阶段 / 上次停在 / 依据 / 起）、
    任务 ID 格式、类型是否合法、依据文件是否存在、
    `tasks/` 下有没有未登记的孤儿清单、台账有没有指向不存在的文件。手写清单同样要过这一关。
+   产出文档再跑一次 `task.sh evidence <文件>`：验证命令、证据段、无估计词、归因有依据。
 3. `bash ~/.codebuddy/skills/dev-flow/scripts/task.sh done <类型> <主题>` 归档并更新台账；
    有残留项就带后缀：`done <类型> <主题> "有残留项"`（状态变「已完成（有残留项）」，紧急补记同理）；
    走不下去用 `drop`。
@@ -188,6 +193,7 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ### references/
 
+- `00-全局约定与开工检查.md`：全局约定如何注入上下文、`preflight` 与 `evidence` 两项机械门禁。
 - `00-纪律.md`：全部约束（事实 / 流程 / 改动 / 验收），任何步骤前先读。
 - `00-总览与命名规范.md`：文档清单、目录规范（`notes/` 单根，整目录 gitignore）、任务文件头与台账格式、新增主题的五件套。
 - `00-提交与版本规范.md`：提交信息与粒度、分支、标签与 semver、撤销、AI 操作 git 的七条红线。
@@ -212,7 +218,9 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
   `hook` 打印 commit-msg hook 的安装命令（复制到项目根执行，不直接写 `.git/`）、
   `notes` 体检 notes/（点名未登记 INDEX、无文件头日期、**类型未登记**（不在命名规范里的前缀）的文件，
   超期未更新提示 —— `NOTES_STALE_DAYS` 默认 90 天，类型分布，同类 ≥3 的子目录建议，
-  INDEX 中已作废/已过期清单；`NOTES_STRICT=1` 时有以上问题即按失败退出（CI 用））。
+  INDEX 中已作废/已过期清单；`NOTES_STRICT=1` 时有以上问题即按失败退出（CI 用））、
+  `preflight` 开工检查（项目根/端口段/notes 忽略/台账/全局约定/工具链）、
+  `evidence <文件>` 证据自检（可复现命令/证据段/估计词/归因依据）。
 
 ### tests/
 
@@ -243,4 +251,4 @@ bash ~/.codebuddy/skills/dev-flow/scripts/task.sh check
 
 ---
 
-版本：1.42（2026-12-29） · 变更记录见 `references/99-变更记录.md`
+版本：2.0（2026-12-29） · 变更记录见 `references/99-变更记录.md`

@@ -366,5 +366,50 @@ expect_grep "裸色值" bash "$TASK" ui uiundef.html
 say "ui 文件不存在时报错"
 expect_fail bash "$TASK" ui 不存在的.html
 
+## 十一、开工检查（preflight）与证据自检（evidence）
+rm -rf notes .gitignore
+say "preflight 无 notes 时提示 init 且端口段可见"
+expect_grep "端口段" bash "$TASK" preflight
+expect_grep "task.sh init --gitignore" bash "$TASK" preflight
+
+say "preflight notes/ 存在但未忽略时报错"
+mkdir -p notes
+printf '# 索引\n' > notes/INDEX.md
+expect_fail bash "$TASK" preflight
+expect_grep "未忽略 notes" bash "$TASK" preflight
+
+say "preflight 已忽略 notes/ 且上下文有全局约定时通过"
+printf 'notes/\n' > .gitignore
+printf '# 上下文\n- 全局约定适用项：Rust 1.99.1\n' > notes/AI-上下文-a.md
+expect_ok bash "$TASK" preflight
+expect_grep "全局约定适用项" bash "$TASK" preflight
+
+say "preflight 上下文缺全局约定适用项时报错"
+printf '# 上下文\n- 技术栈：Rust\n' > notes/AI-上下文-a.md
+expect_fail bash "$TASK" preflight
+expect_grep "全局约定适用项" bash "$TASK" preflight
+
+say "evidence 通过含命令与证据段的产出"
+printf '# 诊断\n\n验证：bash scripts/check.sh 全绿。\n' > evgood.md
+expect_ok bash "$TASK" evidence evgood.md
+
+say "evidence 拒绝无命令无证据段"
+printf '# 诊断\n\n性能提升很多。\n' > evbad.md
+expect_fail bash "$TASK" evidence evbad.md
+expect_grep "可复现验证命令" bash "$TASK" evidence evbad.md
+expect_grep "证据段" bash "$TASK" evidence evbad.md
+
+say "evidence 拒绝无口径估计词"
+printf '# 诊断\n\n验证：bash scripts/check.sh，大约提升 20%%。\n' > evest.md
+expect_fail bash "$TASK" evidence evest.md
+expect_grep "估计词" bash "$TASK" evidence evest.md
+
+say "evidence 允许同行标未测的估计词"
+printf '# 诊断\n\n验证：大约提升多少未测，怎么测：跑 bash scripts/check.sh。\n' > evuntested.md
+expect_ok bash "$TASK" evidence evuntested.md
+
+say "evidence 文件不存在时报错"
+expect_fail bash "$TASK" evidence 不存在的.md
+
 printf '\n===== 结果：%d 通过，%d 失败 =====\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
