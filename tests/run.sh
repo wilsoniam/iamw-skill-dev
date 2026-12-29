@@ -62,6 +62,11 @@ skill_ver="$(sed -n 's/^版本：\([0-9.]*\).*/\1/p' "$SELF_DIR/../SKILL.md" | t
 log_ver="$(grep -E '^\| [0-9]+\.[0-9]+(\.[0-9]+)? \|' "$SELF_DIR/../references/99-变更记录.md" | tail -1 | sed -n 's/^| \([0-9.]*\) |.*/\1/p')"
 [ -n "$skill_ver" ] && [ "$skill_ver" = "$log_ver" ] && ok || bad "SKILL.md 版本（${skill_ver}）与变更记录末行（${log_ver}）不一致"
 
+say "约定层登记浏览器自动化无干扰模式"
+if grep -q '^| 浏览器自动化 |.*无干扰模式' "$SELF_DIR/../references/00-全局约定与开工检查.md"; then ok; else
+  bad "约定层缺「浏览器自动化 / 无干扰模式」行（全局记忆已确认，须同步注入项目上下文）"
+fi
+
 say "参照样例路径无失效的 docs/ui-channel-rust.html 引用"
 if LC_ALL=C grep -rn 'mapit/mapit.media/docs/ui-channel-rust.html' "$SELF_DIR/.." --exclude-dir=.git --exclude='99-变更记录.md' --exclude='run.sh' 2>/dev/null; then
   bad "上面这些行仍指向已迁入 notes/ 的旧样例路径"
