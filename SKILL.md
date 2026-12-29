@@ -260,4 +260,4 @@ bash <skill-dir>/scripts/task.sh check
 
 ---
 
-版本：2.3.0（2026-12-29） · 变更记录见 `references/99-变更记录.md`
+版本：2.4.0（2026-12-29） · 变更记录见 `references/99-变更记录.md`
